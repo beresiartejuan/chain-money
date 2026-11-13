@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   actionFieldErrors,
+  normalizeRecoveryPhraseInput,
   safeInternalPath,
   zodFieldErrors,
 } from "@/app/(auth)/_lib/forms";
@@ -161,5 +162,64 @@ describe("safeInternalPath", () => {
     // protocol-relative: apunta a otro origen
     expect(safeInternalPath("//evil.com", fallback)).toBe(fallback);
     expect(safeInternalPath("dashboard", fallback)).toBe(fallback);
+  });
+
+  it("rechaza backslashes: el browser los trata como `/` en URLs http(s)", () => {
+    const fallback = "/dashboard";
+    // `?next=/%5Cevil.com` llega decodificado: `/\evil.com` → https://evil.com/
+    expect(safeInternalPath("/\\evil.com", fallback)).toBe(fallback);
+    expect(safeInternalPath("/\\/evil.com", fallback)).toBe(fallback);
+    expect(safeInternalPath("\\\\evil.com", fallback)).toBe(fallback);
+    expect(safeInternalPath("/ok/\\evil.com", fallback)).toBe(fallback);
+  });
+
+  it("rechaza tabs, saltos de línea y otros controles/espacios ASCII", () => {
+    const fallback = "/dashboard";
+    // el parser de URLs descarta tab/CR/LF: `/\t/evil.com` → `//evil.com`
+    expect(safeInternalPath("/\t/evil.com", fallback)).toBe(fallback);
+    expect(safeInternalPath("/\n/evil.com", fallback)).toBe(fallback);
+    expect(safeInternalPath("/\r/evil.com", fallback)).toBe(fallback);
+    expect(safeInternalPath("/\0/evil.com", fallback)).toBe(fallback);
+    expect(safeInternalPath("/ /evil.com", fallback)).toBe(fallback);
+    expect(safeInternalPath("/dashboard\x7f", fallback)).toBe(fallback);
+  });
+
+  it("rechaza lo que la normalización de dot-segments deja en `//…`", () => {
+    const fallback = "/dashboard";
+    expect(safeInternalPath("/.//evil.com", fallback)).toBe(fallback);
+    expect(safeInternalPath("/a/..//evil.com", fallback)).toBe(fallback);
+  });
+
+  it("un `%5C` literal sin decodificar queda como path interno inofensivo", () => {
+    // percent-encoded no es separador: sigue siendo una ruta del mismo origen
+    expect(safeInternalPath("/%5Cevil.com", "/")).toBe("/%5Cevil.com");
+  });
+
+  it("devuelve la ruta normalizada (pathname + search + hash)", () => {
+    expect(safeInternalPath("/a/../b?x=1#h", "/")).toBe("/b?x=1#h");
+    expect(safeInternalPath("/boxes/abc?tab=2#top", "/")).toBe(
+      "/boxes/abc?tab=2#top",
+    );
+  });
+});
+
+describe("normalizeRecoveryPhraseInput", () => {
+  it("pasa a minúsculas (el teclado móvil capitaliza la primera palabra)", () => {
+    expect(normalizeRecoveryPhraseInput("Abandon ability able")).toBe(
+      "abandon ability able",
+    );
+    expect(normalizeRecoveryPhraseInput("ABANDON-Ability")).toBe(
+      "abandon-ability",
+    );
+  });
+
+  it("recorta espacios y saltos de línea alrededor", () => {
+    expect(normalizeRecoveryPhraseInput("  Abandon ability\n")).toBe(
+      "abandon ability",
+    );
+  });
+
+  it("no toca los separadores internos", () => {
+    expect(normalizeRecoveryPhraseInput("a-b c  d")).toBe("a-b c  d");
   });
 });

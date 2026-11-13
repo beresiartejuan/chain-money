@@ -24,7 +24,7 @@ import { redeemTokenAction } from "@/server/tokens/actions";
  * - Éxito → `router.push` a la alcancía (`/dashboard/boxes/{boxId}`).
  */
 
-/** Largo del token crudo: 32 bytes (SHA-256) en base64url sin padding. */
+/** Largo del token crudo: 32 bytes aleatorios (`randomBytes`) en base64url sin padding. */
 const RAW_TOKEN_LENGTH = 43;
 
 /** Alfabeto base64url: el shape de caracteres que produce el token. */
@@ -38,8 +38,8 @@ const REDEEM_ERROR_MESSAGES: Record<string, string> = {
   token_invalid: "Token inválido o inexistente",
   token_already_redeemed: "Este token ya fue utilizado",
   token_expired: "Este token expiró",
-  own_box_redeem: "No puedes canjear el token de tu propia alcancía",
-  rate_limited: "Demasiados intentos. Espera un momento e inténtalo de nuevo",
+  own_box_redeem: "No podés canjear el token de tu propia alcancía",
+  rate_limited: "Demasiados intentos. Esperá un momento e intentá de nuevo",
 };
 
 /** Mensaje genérico para `validation`, `unauthorized` y códigos no previstos. */

@@ -90,22 +90,17 @@ export function LoginForm() {
         });
         return;
       }
-      // `rate_limited` no está (todavía) en el tipo de `AuthActionError`,
-      // pero la action lo puede devolver cuando T030 se integre al login:
-      // se maneja defensivamente leyendo `retryAfterMs` si viene.
-      const code: string = result.error.code;
-      if (code === "rate_limited") {
-        const retryAfterMs =
-          "retryAfterMs" in result.error
-            ? (result.error as { retryAfterMs: number }).retryAfterMs
-            : 0;
+      // `ActionError` es una unión cerrada: tras descartar `validation` solo
+      // quedan `rate_limited` (con `retryAfterMs`), `invalid_credentials` y
+      // `email_taken` (que `login` no devuelve; cae en el genérico).
+      if (result.error.code === "rate_limited") {
         setErrors({
           fieldErrors: {},
-          banner: rateLimitMessage(retryAfterMs),
+          banner: rateLimitMessage(result.error.retryAfterMs),
         });
         return;
       }
-      if (code === "invalid_credentials") {
+      if (result.error.code === "invalid_credentials") {
         setErrors({
           fieldErrors: {},
           banner: authErrorMessage("invalid_credentials"),
@@ -137,6 +132,8 @@ export function LoginForm() {
         label="Email"
         type="email"
         autoComplete="email"
+        autoCapitalize="none"
+        spellCheck={false}
         required
         error={errors.fieldErrors.email}
       />

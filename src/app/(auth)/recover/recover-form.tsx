@@ -8,7 +8,11 @@ import {
   TextAreaField,
   TextField,
 } from "@/app/(auth)/_components/form-fields";
-import { actionFieldErrors, zodFieldErrors } from "@/app/(auth)/_lib/forms";
+import {
+  actionFieldErrors,
+  normalizeRecoveryPhraseInput,
+  zodFieldErrors,
+} from "@/app/(auth)/_lib/forms";
 import {
   authErrorMessage,
   rateLimitMessage,
@@ -53,7 +57,11 @@ export function RecoverForm() {
     startTransition(async () => {
       const input = {
         email: String(formData.get("email") ?? ""),
-        phrase: String(formData.get("phrase") ?? ""),
+        // minúsculas + trim antes de validar y de enviar: el teclado móvil
+        // capitaliza la primera palabra y el schema solo acepta minúsculas.
+        phrase: normalizeRecoveryPhraseInput(
+          String(formData.get("phrase") ?? ""),
+        ),
         newPassword: String(formData.get("newPassword") ?? ""),
       };
 
@@ -84,13 +92,9 @@ export function RecoverForm() {
         return;
       }
       if (result.error.code === "rate_limited") {
-        const retryAfterMs =
-          "retryAfterMs" in result.error
-            ? (result.error as { retryAfterMs: number }).retryAfterMs
-            : 0;
         setErrors({
           fieldErrors: {},
-          banner: rateLimitMessage(retryAfterMs),
+          banner: rateLimitMessage(result.error.retryAfterMs),
         });
         return;
       }
@@ -127,6 +131,8 @@ export function RecoverForm() {
         label="Email"
         type="email"
         autoComplete="email"
+        autoCapitalize="none"
+        spellCheck={false}
         required
         error={errors.fieldErrors.email}
       />
@@ -136,6 +142,9 @@ export function RecoverForm() {
           id="phrase"
           name="phrase"
           label="Frase de recuperación"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           required
           placeholder="palabra-palabra-… (12 palabras)"
           error={errors.fieldErrors.phrase}

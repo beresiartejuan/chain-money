@@ -134,6 +134,8 @@ export function RegisterForm() {
         label="Email"
         type="email"
         autoComplete="email"
+        autoCapitalize="none"
+        spellCheck={false}
         required
         error={errors.fieldErrors.email}
       />
