@@ -4,19 +4,16 @@
  * ambos lados lo importan, así que no puede vivir dentro del archivo
  * `"use client"` (una page RSC no puede consumir exports de un módulo
  * cliente, solo referencias de componente).
+ *
+ * El tamaño de página no vive acá: lo decide el server
+ * (`TRANSACTION_HISTORY_PAGE_SIZE` en `@/server/transactions/history`),
+ * tanto para la primera página como para "Cargar anteriores".
  */
-
-/**
- * Tamaño de página del historial: lo usa la page para la primera página
- * (server-side) y el botón "Cargar más" para las siguientes (fetch al
- * endpoint incremental T062).
- */
-export const TRANSACTIONS_PAGE_SIZE = 20;
 
 /**
  * Shape serializable de una transacción en el historial: el mismo que
- * produce el sync (`SyncTransaction` en `@/server/transactions/sync`), pero
- * declarado acá para que la UI no dependa de un módulo `server-only`.
+ * produce el service (`SyncTransaction` en `@/server/transactions/sync`),
+ * pero declarado acá para que la UI no dependa de un módulo `server-only`.
  */
 export type HistoryTransaction = {
   id: string;

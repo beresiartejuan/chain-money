@@ -1,25 +1,25 @@
-import { inArray } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { db } from "@/db";
-import { users } from "@/db/schema";
 import { currencyExponent } from "@/lib/currency";
-import { formatFromMinorUnits } from "@/lib/money";
+import { formatSignedMinorUnits } from "@/lib/money";
 import { getCurrentUser } from "@/server/auth/session";
 import { getBox } from "@/server/boxes/service";
 import { NotFoundError } from "@/server/errors";
 import { hasPermission } from "@/server/permissions/access";
 import { listTokens } from "@/server/tokens/service";
-import { getTransactionsWithAccess } from "@/server/transactions/sync";
+import {
+  getTransactionHistoryPage,
+  resolveAuthorNames,
+  TRANSACTION_HISTORY_PAGE_SIZE,
+} from "@/server/transactions/history";
 import { ResetBox } from "./_components/reset-box";
 import { type TokenListItem, TokenPanel } from "./_components/token-panel";
 import { TransactionForm } from "./_components/transaction-form";
 import { TransactionHistory } from "./_components/transaction-history";
-import {
-  type HistoryTransaction,
-  TRANSACTIONS_PAGE_SIZE,
-} from "./_lib/history";
+import type { HistoryTransaction } from "./_lib/history";
 
 /**
  * T072 — Vista detalle de una alcancía (`/dashboard/boxes/[id]`): header
@@ -36,6 +36,16 @@ import {
  * (adelanto natural de T079, que verificará estos gates).
  */
 
+/**
+ * `getBox` memoizado por request con `cache()` de React: `generateMetadata`
+ * y la page lo piden con los mismos argumentos y comparten una sola ida a
+ * la DB (patrón recomendado por Next para datos de metadata + page).
+ * Los args son primitivos, así que `cache` los compara por valor.
+ */
+const getBoxForRequest = cache((userId: string, boxId: string) =>
+  getBox(db, userId, boxId),
+);
+
 export async function generateMetadata({
   params,
 }: {
@@ -45,37 +55,13 @@ export async function generateMetadata({
   const user = await getCurrentUser();
   if (user !== null) {
     try {
-      const { box } = await getBox(db, user.id, id);
+      const { box } = await getBoxForRequest(user.id, id);
       return { title: box.name };
     } catch {
       // Sin título personalizado para extraños/404 (evita filtrar nombre).
     }
   }
   return { title: "Alcancía" };
-}
-
-/**
- * Nombres de los autores de las transacciones, en UNA query: los ids únicos
- * de `createdBy` van contra `users` y salen como map { userId → name }.
- * El usuario de la sesión ve su propio id como "Vos".
- */
-async function authorNamesFor(
-  transactions: HistoryTransaction[],
-  currentUserId: string,
-): Promise<Record<string, string>> {
-  const uniqueIds = [...new Set(transactions.map((tx) => tx.createdBy))];
-  if (uniqueIds.length === 0) {
-    return {};
-  }
-  const rows = await db
-    .select({ id: users.id, name: users.name })
-    .from(users)
-    .where(inArray(users.id, uniqueIds));
-  const names: Record<string, string> = {};
-  for (const row of rows) {
-    names[row.id] = row.id === currentUserId ? "Vos" : row.name;
-  }
-  return names;
 }
 
 export default async function BoxDetailPage({
@@ -99,9 +85,9 @@ export default async function BoxDetailPage({
   }
 
   // Owner/guest → acceso; extraño o box inexistente → NotFoundError → 404.
-  let access: Awaited<ReturnType<typeof getBox>>;
+  let access: Awaited<ReturnType<typeof getBoxForRequest>>;
   try {
-    access = await getBox(db, user.id, id);
+    access = await getBoxForRequest(user.id, id);
   } catch (error) {
     if (error instanceof NotFoundError) {
       notFound();
@@ -120,20 +106,25 @@ export default async function BoxDetailPage({
     "view:transactions",
   );
 
-  // Primera página del historial, server-side (T074); el resto la pide el
-  // cliente al endpoint incremental. Owner y guests con view pasan; un
-  // guest sin `view:transactions` ve la sección con el aviso.
+  // Primera página del historial, server-side (T074), la más nueva primero;
+  // las anteriores las pide el cliente con `loadTransactionHistoryAction`
+  // ("Cargar anteriores"). Owner y guests con view pasan; un guest sin
+  // `view:transactions` ve la sección con el aviso.
   let initialTransactions: HistoryTransaction[] = [];
-  let initialHasMore = false;
+  let initialNextCursor: string | null = null;
+  let authorNames: Record<string, string> = {};
   if (canViewHistory) {
-    const page = await getTransactionsWithAccess(db, user.id, id, {
-      limit: TRANSACTIONS_PAGE_SIZE,
+    const page = await getTransactionHistoryPage(db, user.id, id, {
+      limit: TRANSACTION_HISTORY_PAGE_SIZE,
     });
     initialTransactions = page.transactions;
-    initialHasMore = page.hasMore;
+    initialNextCursor = page.nextCursor;
+    authorNames = await resolveAuthorNames(
+      db,
+      page.transactions.map((tx) => tx.createdBy),
+      user.id,
+    );
   }
-
-  const authorNames = await authorNamesFor(initialTransactions, user.id);
 
   // Tokens compartidos para el panel "Compartir" (T076): solo el owner los
   // ve, así que la lista se resuelve server-side solo en ese caso, con el
@@ -154,7 +145,9 @@ export default async function BoxDetailPage({
     }
   }
 
-  const formattedBalance = formatFromMinorUnits(
+  // Con signo: el balance puede ser negativo si se habilita el descubierto
+  // (`ALLOW_NEGATIVE_BALANCE`) y la page no debe romperse por eso.
+  const formattedBalance = formatSignedMinorUnits(
     balanceMinor,
     currencyExponent(box.currency),
   );
@@ -208,7 +201,7 @@ export default async function BoxDetailPage({
             authorNames={authorNames}
             boxId={box.id}
             currency={box.currency}
-            initialHasMore={initialHasMore}
+            initialNextCursor={initialNextCursor}
             initialTransactions={initialTransactions}
           />
         ) : (

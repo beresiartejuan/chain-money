@@ -5,24 +5,30 @@ import { Card, SmallButton } from "@/app/dashboard/_components/ui";
 import { currencyExponent } from "@/lib/currency";
 import { formatFromMinorUnits } from "@/lib/money";
 import {
-  type HistoryTransaction,
-  TRANSACTIONS_PAGE_SIZE,
-} from "../_lib/history";
+  type LoadTransactionHistoryActionError,
+  loadTransactionHistoryAction,
+} from "@/server/transactions/actions";
+import type { HistoryTransaction } from "../_lib/history";
 
 /**
- * T074 — Historial de transacciones con metadata completa (autor, fecha).
+ * T074 — Historial de transacciones con metadata completa (autor, fecha),
+ * de la más nueva a la más vieja.
  *
- * La primera página la resuelve la page server; las siguientes las pide
- * este componente con `fetch` al endpoint incremental (T062), usando la
- * última transacción de la lista como ancla `sinceTransactionId` y
- * agregando al final (el endpoint devuelve ASC por `(createdAt, id)`, así
- * que la continuidad es directa).
+ * La primera página (lo más reciente) la resuelve la page server; las
+ * anteriores las pide este componente con `loadTransactionHistoryAction`
+ * ("Cargar anteriores"), pasándole el `nextCursor` opaco que devolvió la
+ * página previa, y las agrega al FINAL de la lista (cada página es más
+ * vieja que la anterior, así que la continuidad es directa). La action
+ * devuelve también los nombres de los autores de cada página.
  *
  * ## Decisiones
  *
+ * - **Orden**: nuevo → viejo. Así un movimiento recién registrado aparece
+ *   arriba tras el `router.refresh()` sin importar cuántos haya.
  * - **Autor**: la page pasa `authorNames: { [userId]: nombre }` (una query
- *   de users sobre los ids únicos de las transacciones); los faltantes (p.
- *   ej. de páginas cargadas después) muestran "Usuario".
+ *   de users sobre los ids únicos de la página) y cada página cargada
+ *   suma los suyos al map; si igual falta alguno (p. ej. usuario
+ *   eliminado) se muestra "Usuario".
  * - **Fecha**: formato determinista `dd/mm/aaaa HH:MM` en UTC con sufijo
  *   " UTC", armado a mano sin `Intl` con zona ni `toLocaleString`: server
  *   e hidratación producen exactamente el mismo string.
@@ -30,9 +36,44 @@ import {
  *   ▲ verde y withdraw ▼ rojo.
  * - **Sincronía con refresh**: `useState(initial)` solo mira el primer
  *   render, así que tras un `router.refresh()` (nueva transacción o reset)
- *   la lista se re-alinea con la primera página que resuelve el server
- *   (patrón "ajustar estado durante el render" de React, sin Effect).
+ *   el estado se re-alinea con la primera página que resuelve el server
+ *   (patrón "ajustar estado durante el render" de React, sin Effect). Cada
+ *   re-alineación avanza un `epoch`: una carga de "anteriores" que estaba
+ *   en vuelo con el cursor viejo se descarta al volver, en vez de pegar
+ *   una página que ya no encaja con la lista nueva (dejaría un hueco).
  */
+
+/** Mensaje genérico de fallo al cargar más (también para errores de red). */
+const LOAD_MORE_ERROR =
+  "No se pudieron cargar más transacciones. Intentá de nuevo.";
+
+/** Texto para el usuario según el código tipado de la action. */
+function loadMoreErrorMessage(
+  error: LoadTransactionHistoryActionError,
+): string {
+  switch (error.code) {
+    case "unauthorized":
+      return "Tu sesión expiró. Recargá la página e iniciá sesión.";
+    case "forbidden":
+      return "No tenés permiso para ver el historial de esta alcancía.";
+    case "not_found":
+      return "Esta alcancía ya no está disponible. Recargá la página.";
+    case "validation":
+      return LOAD_MORE_ERROR;
+  }
+}
+
+/** Estado de la lista: lo que se re-alinea con la page tras un refresh. */
+type HistoryState = {
+  /** Sube con cada re-alineación; invalida cargas en vuelo anteriores. */
+  epoch: number;
+  /** Transacciones cargadas, DESC (la más nueva primero). */
+  items: HistoryTransaction[];
+  /** Cursor para pedir las anteriores; `null` si no hay más. */
+  nextCursor: string | null;
+  /** Map { userId → nombre } acumulado de las páginas cargadas. */
+  authorNames: Record<string, string>;
+};
 
 /** Color e icono por tipo de movimiento. */
 function typeStyle(type: HistoryTransaction["type"]): {
@@ -98,69 +139,89 @@ export function TransactionHistory({
   boxId,
   currency,
   initialTransactions,
-  initialHasMore,
-  authorNames,
+  initialNextCursor,
+  authorNames: initialAuthorNames,
 }: {
   boxId: string;
   currency: string;
-  /** Primera página, ya resuelta server-side (ASC). */
+  /** Primera página, ya resuelta server-side (DESC, la más nueva primero). */
   initialTransactions: HistoryTransaction[];
-  initialHasMore: boolean;
+  /** Cursor para pedir las anteriores a la primera página; `null` si no hay. */
+  initialNextCursor: string | null;
   /** Map { userId → nombre } para los autores de la página inicial. */
   authorNames: Record<string, string>;
 }) {
   const exponent = currencyExponent(currency);
-  const [items, setItems] = useState<HistoryTransaction[]>(initialTransactions);
-  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [history, setHistory] = useState<HistoryState>({
+    epoch: 0,
+    items: initialTransactions,
+    nextCursor: initialNextCursor,
+    authorNames: initialAuthorNames,
+  });
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { items, nextCursor, authorNames } = history;
+  const hasMore = nextCursor !== null;
 
   // Tras un `router.refresh()` la page server re-resuelve la primera
   // página (nuevos props); el estado local vuelve a alinearse con ella,
   // igual que haría una recarga completa. Sin cambios de props (re-renders
-  // locales por "Cargar más"), la referencia es la misma y no se toca.
+  // locales por "Cargar anteriores"), la referencia es la misma y no se
+  // toca.
   const [previousInitial, setPreviousInitial] = useState(initialTransactions);
   if (previousInitial !== initialTransactions) {
     setPreviousInitial(initialTransactions);
-    setItems(initialTransactions);
-    setHasMore(initialHasMore);
+    setHistory((previous) => ({
+      epoch: previous.epoch + 1,
+      items: initialTransactions,
+      nextCursor: initialNextCursor,
+      authorNames: initialAuthorNames,
+    }));
   }
 
   /**
-   * Trae la siguiente página con el endpoint incremental (T062) usando la
-   * última transacción de la lista como ancla. Ante error (p. ej. 403 por
-   * permiso revocado) muestra el mensaje y permite reintentar el fetch.
+   * Trae la página anterior con `loadTransactionHistoryAction`, usando el
+   * cursor guardado. Cualquier fallo (error tipado de la action o excepción
+   * de red) muestra el mensaje, apaga el "Cargando…" y permite reintentar.
    */
   async function handleLoadMore(): Promise<void> {
-    const last = items[items.length - 1];
-    if (!last || loadingMore) {
+    if (nextCursor === null || loadingMore) {
       return;
     }
+    const startedEpoch = history.epoch;
     setLoadingMore(true);
     setError(null);
 
-    const url = `/api/boxes/${boxId}/transactions?sinceTransactionId=${encodeURIComponent(last.id)}&limit=${TRANSACTIONS_PAGE_SIZE}`;
-    const response = await fetch(url);
-
-    if (!response.ok) {
+    try {
+      const result = await loadTransactionHistoryAction(boxId, nextCursor);
+      if (!result.ok) {
+        setError(loadMoreErrorMessage(result.error));
+        return;
+      }
+      setHistory((previous) => {
+        // La lista se re-alineó con la page mientras esperábamos: esta
+        // página ya no continúa la lista actual, se descarta.
+        if (previous.epoch !== startedEpoch) {
+          return previous;
+        }
+        // Defensa anti-duplicados: un id ya visto no se agrega de nuevo
+        // (el cursor exclusivo no debería repetirlo).
+        const seen = new Set(previous.items.map((tx) => tx.id));
+        const fresh = result.transactions.filter((tx) => !seen.has(tx.id));
+        return {
+          epoch: previous.epoch,
+          items: [...previous.items, ...fresh],
+          nextCursor: result.nextCursor,
+          authorNames: { ...previous.authorNames, ...result.authorNames },
+        };
+      });
+    } catch {
+      // Error de red o excepción inesperada: sin esto `loadingMore`
+      // quedaría en true y el botón diría "Cargando…" para siempre.
+      setError(LOAD_MORE_ERROR);
+    } finally {
       setLoadingMore(false);
-      setError("No se pudieron cargar más transacciones. Intentá de nuevo.");
-      return;
     }
-
-    const page = (await response.json()) as {
-      transactions: HistoryTransaction[];
-      hasMore: boolean;
-    };
-    setLoadingMore(false);
-    setItems((previous) => {
-      // Defensa anti-duplicados: si un reintent repite la ancla, el id ya
-      // visto no se agrega de nuevo (el endpoint no debería repetirlo).
-      const seen = new Set(previous.map((tx) => tx.id));
-      const fresh = page.transactions.filter((tx) => !seen.has(tx.id));
-      return [...previous, ...fresh];
-    });
-    setHasMore(page.hasMore);
   }
 
   return (
@@ -250,7 +311,7 @@ export function TransactionHistory({
               void handleLoadMore();
             }}
           >
-            {loadingMore ? "Cargando…" : "Cargar más"}
+            {loadingMore ? "Cargando…" : "Cargar anteriores"}
           </SmallButton>
         </div>
       )}

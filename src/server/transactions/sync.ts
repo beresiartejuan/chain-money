@@ -96,10 +96,11 @@ export type GetTransactionsOptions = {
 /**
  * Valida `limit` (entero en 1..TRANSACTIONS_SYNC_MAX_LIMIT, default 50).
  * Es regla del service (testeable sin HTTP); el handler la mapea a 400.
+ * Exportada para que el historial (`history.ts`) comparta la misma regla.
  *
  * @throws ValidationError con `fieldErrors.limit` si está fuera de rango.
  */
-function assertValidLimit(limit: number | undefined): void {
+export function assertValidLimit(limit: number | undefined): void {
   if (limit === undefined) {
     return;
   }
@@ -159,8 +160,11 @@ async function resolveSince(
   return options.since ?? null;
 }
 
-/** Mapea la fila de DB al shape serializable (`type` → TransactionType). */
-function toSyncTransaction(row: {
+/**
+ * Mapea la fila de DB al shape serializable (`type` → TransactionType).
+ * Exportada: el historial (`history.ts`) devuelve el mismo shape.
+ */
+export function toSyncTransaction(row: {
   id: string;
   type: string;
   amountMinor: number;

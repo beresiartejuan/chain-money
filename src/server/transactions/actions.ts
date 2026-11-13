@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { type Cursor, parseCursor } from "@/lib/cursor";
 import { requireCurrentUser } from "@/server/auth/session";
 import {
   type ErrorCode,
@@ -11,17 +12,24 @@ import {
   ValidationError,
 } from "@/server/errors";
 import {
+  getTransactionHistoryPage,
+  resolveAuthorNames,
+  TRANSACTION_HISTORY_PAGE_SIZE,
+} from "@/server/transactions/history";
+import {
   type CreateTransactionInput,
   createTransaction as createTransactionInDb,
   type ResetBoxResult,
   resetBox as resetBoxInDb,
 } from "@/server/transactions/service";
+import type { SyncTransaction } from "@/server/transactions/sync";
 
 /**
  * Server actions de transacciones (T055/T058/T059, capa delgada): resuelven
  * la sesión con `requireCurrentUser` y delegan toda la lógica (gate de
  * permisos, validación, regla de balance e insert con atribución) a
- * `service.ts`. Devuelven resultados tipados y serializables: los errores
+ * `service.ts` (la lectura paginada del historial, a `history.ts`).
+ * Devuelven resultados tipados y serializables: los errores
  * de dominio se convierten en `{ ok: false, error: { code, ... } }`; los
  * inesperados se propagan y Next los redacta antes de llegar al cliente.
  */
@@ -175,6 +183,113 @@ export async function resetBoxAction(
     const result: ResetBoxResult = await resetBoxInDb(db, userId, boxId);
     return { ok: true, reset: result.reset, balanceMinor: result.balanceMinor };
   } catch (error) {
+    if (error instanceof NotFoundError) {
+      return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
+    }
+    if (error instanceof PermissionError) {
+      return { ok: false, error: { code: "forbidden" satisfies ErrorCode } };
+    }
+    throw error; // errores inesperados: los redacta Next
+  }
+}
+
+/** Éxito de una página del historial (más nueva primero). */
+export type LoadTransactionHistoryActionSuccess = {
+  ok: true;
+  /** Página DESC por `(createdAt, id)`: la más nueva primero. */
+  transactions: SyncTransaction[];
+  /** Cursor opaco para pedir la página anterior; `null` si no hay más. */
+  nextCursor: string | null;
+  hasMore: boolean;
+  /** Map { userId → nombre } de los autores de ESTA página ("Vos" = yo). */
+  authorNames: Record<string, string>;
+};
+
+/** Fallo tipado devuelto por `loadTransactionHistoryAction`. */
+export type LoadTransactionHistoryActionError =
+  | { code: "validation"; fieldErrors: Record<string, string[]> }
+  | { code: "not_found" }
+  | { code: "forbidden" }
+  | { code: "unauthorized" };
+
+/** Unión de resultados de `loadTransactionHistoryAction`. */
+export type LoadTransactionHistoryActionResult =
+  | LoadTransactionHistoryActionSuccess
+  | { ok: false; error: LoadTransactionHistoryActionError };
+
+/**
+ * Trae una página del historial de `boxId` más vieja que `cursor` (el
+ * `nextCursor` de la página anterior), para el botón "Cargar anteriores".
+ * Capa delgada sobre `getTransactionHistoryPage`: el gate de permisos
+ * (`view:transactions`), el orden DESC y la paginación viven en
+ * `history.ts`. Resuelve además los nombres de los autores de la página
+ * (el usuario de la sesión figura como "Vos"), así que los autores de
+ * páginas posteriores a la inicial también salen con su nombre.
+ *
+ * `cursor` es el string opaco que devolvió el server; `null` pide la
+ * primera página (lo más reciente). Un cursor corrupto → `validation`.
+ * Devuelve `{ ok: true, transactions, nextCursor, hasMore, authorNames }` o
+ * un error tipado: `unauthorized`, `not_found`, `forbidden` o `validation`.
+ */
+export async function loadTransactionHistoryAction(
+  boxId: string,
+  cursor: string | null,
+): Promise<LoadTransactionHistoryActionResult> {
+  let userId: string;
+  try {
+    const user = await requireCurrentUser();
+    userId = user.id;
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return { ok: false, error: { code: "unauthorized" satisfies ErrorCode } };
+    }
+    throw error;
+  }
+
+  // Los argumentos de una action llegan del cliente: el cursor se trata
+  // como no confiable (`parseCursor` nunca lanza; `null` = inválido).
+  let before: Cursor | undefined;
+  if (cursor !== null) {
+    const parsed = typeof cursor === "string" ? parseCursor(cursor) : null;
+    if (parsed === null) {
+      return {
+        ok: false,
+        error: {
+          code: "validation" satisfies ErrorCode,
+          fieldErrors: { cursor: ["El cursor del historial no es válido."] },
+        },
+      };
+    }
+    before = parsed;
+  }
+
+  try {
+    const page = await getTransactionHistoryPage(db, userId, boxId, {
+      before,
+      limit: TRANSACTION_HISTORY_PAGE_SIZE,
+    });
+    const authorNames = await resolveAuthorNames(
+      db,
+      page.transactions.map((tx) => tx.createdBy),
+      userId,
+    );
+    return {
+      ok: true,
+      transactions: page.transactions,
+      nextCursor: page.nextCursor,
+      hasMore: page.hasMore,
+      authorNames,
+    };
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      return {
+        ok: false,
+        error: {
+          code: "validation" satisfies ErrorCode,
+          fieldErrors: error.fieldErrors,
+        },
+      };
+    }
     if (error instanceof NotFoundError) {
       return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
     }
