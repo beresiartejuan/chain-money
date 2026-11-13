@@ -5,8 +5,8 @@ import { useState } from "react";
 import { FormErrorBanner } from "@/app/(auth)/_components/form-fields";
 import { Modal } from "@/app/dashboard/_components/modal";
 import { SmallButton } from "@/app/dashboard/_components/ui";
+import { formatMinorUnitsDisplay } from "@/app/dashboard/_lib/currency-ui";
 import { currencyExponent } from "@/lib/currency";
-import { formatSignedMinorUnits } from "@/lib/money";
 import { resetBoxAction } from "@/server/transactions/actions";
 
 /**
@@ -39,8 +39,9 @@ export function ResetBox({
   const [banner, setBanner] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
-  // Con signo: el reset también aplica a un balance negativo (T061).
-  const formattedBalance = formatSignedMinorUnits(balanceMinor, exponent);
+  // Con signo y miles agrupados: el reset también aplica a un balance
+  // negativo (T061).
+  const formattedBalance = formatMinorUnitsDisplay(balanceMinor, exponent);
 
   function handleOpen(): void {
     // Reabrir el modal tras un resultado previo arranca limpio.
@@ -82,7 +83,16 @@ export function ResetBox({
 
   return (
     <>
-      <SmallButton onClick={handleOpen}>Reset</SmallButton>
+      {/* Acción secundaria del hero: el hover ámbar anticipa que es el
+          reset (el ámbar es el color de ese evento en el historial). */}
+      <button
+        className="inline-flex items-center gap-1.5 rounded-md border border-line bg-elevated px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:border-amber-400/40 hover:text-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+        onClick={handleOpen}
+        type="button"
+      >
+        <span aria-hidden="true">↺</span>
+        Reset
+      </button>
 
       {open && (
         <Modal onClose={() => setOpen(false)} title="Resetear alcancía">
@@ -99,7 +109,7 @@ export function ResetBox({
             <>
               <p className="text-sm text-muted">
                 El balance actual{" "}
-                <span className="font-semibold tabular-nums text-fg">
+                <span className="break-words font-mono font-semibold tabular-nums text-fg">
                   {formattedBalance} {currency}
                 </span>{" "}
                 va a quedar en 0.

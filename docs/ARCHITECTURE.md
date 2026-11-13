@@ -219,10 +219,21 @@ page.tsx (RSC, /dashboard/boxes/[id])
   (contador `epoch`), para no dejar huecos.
 - La page memoiza `getBox` por request con `cache()` de React (lo comparten
   `generateMetadata` y la page), igual que `getCurrentUser`.
-- Los **balances** se muestran con `formatSignedMinorUnits`
-  (`src/lib/money.ts`): pueden ser negativos si se habilita
-  `ALLOW_NEGATIVE_BALANCE`. Los montos de cada transacción siguen con
-  `formatFromMinorUnits` (siempre ≥ 0).
+- Los **montos en pantalla** (balances, monto del modal de reset y montos del
+  historial) usan `formatMinorUnitsDisplay`
+  (`src/app/dashboard/_lib/currency-ui.ts`): `formatSignedMinorUnits`
+  (`src/lib/money.ts`, los balances pueden ser negativos si se habilita
+  `ALLOW_NEGATIVE_BALANCE`) más miles agrupados con un espacio fino sin
+  quiebre (U+202F) y `.` como decimal (el input de monto espera `.`). Es
+  puro, sin `Intl`, así que server e hidratación coinciden.
+  `formatFromMinorUnits`/`formatSignedMinorUnits` quedan para valores
+  crudos.
+- **Historial agrupado por día** (títulos "Hoy", "Ayer", "5 oct 2026"). Las
+  fechas se arman a mano en `_lib/history-dates.ts`. El server no conoce la
+  zona del usuario: server y primer render del cliente muestran UTC (con
+  sufijo " UTC" y sin "Hoy"/"Ayer"); al hidratar,
+  `useSyncExternalStore(subscribeNoop, () => true, () => false)` pasa a
+  hora local y a títulos relativos, sin Effect ni mismatch.
 
 ## Backend
 
@@ -273,6 +284,14 @@ Reglas:
   `focus:ring-accent/15`; links: `text-accent underline`.
 - No usar `zinc-*` ni `dark:` en componentes: si hace falta un color
   nuevo, agregar un token semántico en `@theme` y usarlo.
+- Primitivas compartidas en `src/app/dashboard/_components/ui.tsx`: `Card`,
+  `SmallButton` (secundario), `GhostButton` (acción silenciosa, ej.
+  "Renombrar"), `PrimaryButton`, `Badge`, `CurrencyChip` (código de moneda
+  en mono) y `Kicker` (rótulo mono en mayúsculas, como en la landing).
+- Las cards del dashboard son clickeables enteras con el patrón *stretched
+  link*: un único `<Link>` en el nombre cuyo `::after` cubre la card
+  (`relative` + `after:absolute after:inset-0`); las acciones internas van
+  con `relative z-10` para quedar por encima.
 
 ## Convenciones de rutas
 

@@ -49,7 +49,7 @@ Ver [`DATABASE.md`](./DATABASE.md) para variables, migraciones custom y triggers
 
 - Framework: **Vitest** (`vitest.config.mts`: alias `@` → `src/`, entorno
   `node`, cobertura V8 con umbrales).
-- Suite actual: **599 tests en 62 archivos**, todos unitarios/de integración:
+- Suite actual: **623 tests en 64 archivos**, todos unitarios/de integración:
   - `src/lib/**/__tests__/`: módulos puros (money, currency, cursor, ids,
     crypto, recovery, env, validación, caché de balance, sync).
   - `src/server/**/__tests__/`: services contra **DB real** (`file:`

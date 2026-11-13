@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { Badge } from "@/app/dashboard/_components/ui";
+import { formatMinorUnitsDisplay } from "@/app/dashboard/_lib/currency-ui";
 import { db } from "@/db";
 import { currencyExponent } from "@/lib/currency";
-import { formatSignedMinorUnits } from "@/lib/money";
 import { getCurrentUser } from "@/server/auth/session";
 import { getBox } from "@/server/boxes/service";
 import { NotFoundError } from "@/server/errors";
@@ -15,6 +16,7 @@ import {
   resolveAuthorNames,
   TRANSACTION_HISTORY_PAGE_SIZE,
 } from "@/server/transactions/history";
+import { BalanceHero } from "./_components/balance-hero";
 import { ResetBox } from "./_components/reset-box";
 import { type TokenListItem, TokenPanel } from "./_components/token-panel";
 import { TransactionForm } from "./_components/transaction-form";
@@ -23,8 +25,9 @@ import type { HistoryTransaction } from "./_lib/history";
 
 /**
  * T072 — Vista detalle de una alcancía (`/dashboard/boxes/[id]`): header
- * con nombre/moneda/balance + form (T073), historial (T074), reset (T075)
- * y panel "Compartir" de tokens (T076/T077, solo owner).
+ * con nombre + hero del balance (con el reset del T075 como acción del
+ * pie) + form (T073), historial (T074) y panel "Compartir" de tokens
+ * (T076/T077, solo owner).
  *
  * Server Component: resuelve sesión y llama `getBox` (service directo, sin
  * la action: no estamos en la capa de clientes). `NotFoundError` →
@@ -145,9 +148,9 @@ export default async function BoxDetailPage({
     }
   }
 
-  // Con signo: el balance puede ser negativo si se habilita el descubierto
-  // (`ALLOW_NEGATIVE_BALANCE`) y la page no debe romperse por eso.
-  const formattedBalance = formatSignedMinorUnits(
+  // Con signo y miles agrupados: el balance puede ser negativo si se habilita
+  // el descubierto (`ALLOW_NEGATIVE_BALANCE`) y la page no debe romperse por eso.
+  const formattedBalance = formatMinorUnitsDisplay(
     balanceMinor,
     currencyExponent(box.currency),
   );
@@ -155,9 +158,9 @@ export default async function BoxDetailPage({
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
       <div className="flex flex-col gap-8">
-        <header className="flex flex-col gap-3">
+        <header className="flex flex-col gap-4">
           <Link
-            className="text-sm font-medium text-muted underline-offset-2 hover:text-accent hover:underline"
+            className="w-fit text-sm font-medium text-muted underline-offset-2 hover:text-accent hover:underline"
             href="/dashboard"
           >
             ← Volver al dashboard
@@ -166,34 +169,21 @@ export default async function BoxDetailPage({
             <h1 className="text-2xl font-semibold tracking-tight text-fg">
               {box.name}
             </h1>
-            {!isOwner && (
-              <span className="rounded-full border border-line bg-elevated px-2 py-0.5 text-xs font-medium text-muted">
-                Compartida
-              </span>
+            {!isOwner && <Badge>Compartida</Badge>}
+          </div>
+          <BalanceHero balance={formattedBalance} currency={box.currency}>
+            {canReset && (
+              <ResetBox
+                balanceMinor={balanceMinor}
+                boxId={box.id}
+                currency={box.currency}
+              />
             )}
-          </div>
-          <div className="flex items-baseline justify-between gap-2 rounded-xl border border-line bg-surface p-5 shadow-[0_0_24px_rgba(46,225,155,0.06)]">
-            <p className="font-mono text-3xl font-semibold tabular-nums text-fg">
-              {formattedBalance}
-            </p>
-            <p className="text-sm font-medium uppercase tracking-wide text-faint">
-              {box.currency}
-            </p>
-          </div>
+          </BalanceHero>
         </header>
 
         {canCreate && (
           <TransactionForm boxId={box.id} currency={box.currency} />
-        )}
-
-        {canReset && (
-          <div className="flex justify-end">
-            <ResetBox
-              balanceMinor={balanceMinor}
-              boxId={box.id}
-              currency={box.currency}
-            />
-          </div>
         )}
 
         {canViewHistory ? (

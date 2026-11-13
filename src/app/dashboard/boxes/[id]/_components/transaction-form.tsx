@@ -16,7 +16,8 @@ import { createTransactionAction } from "@/server/transactions/actions";
 /**
  * T073 — Formulario de transacción (deposit/withdraw) en la vista detalle.
  *
- * - Toggle de tipo con radios nativos (segmented control visual).
+ * - Toggle de tipo con radios nativos (segmented control visual). En `sm:`
+ *   el tipo y el monto van lado a lado; en mobile, apilados.
  * - Validación client con `transactionSchema(currencyExponent(currency))`:
  *   el monto se valida al vuelo (onChange) y todos los campos al submit,
  *   así el mensaje es exactamente el que devolvería el server (mismo
@@ -62,6 +63,10 @@ function FieldError({ id, children }: { id: string; children?: string }) {
 const inputClassName =
   "h-10 w-full rounded-md border border-line bg-elevated px-3 text-sm text-fg outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15";
 
+/** Input del monto: mono (voz de libro contable) y lugar para el código de moneda a la derecha. */
+const amountInputClassName =
+  "h-10 w-full rounded-md border border-line bg-elevated ps-3 pe-14 font-mono text-sm tabular-nums text-fg outline-none transition-colors placeholder:text-faint focus:border-accent/60 focus:ring-2 focus:ring-accent/15";
+
 const textareaClassName =
   "min-h-20 w-full rounded-md border border-line bg-elevated px-3 py-2 text-sm text-fg outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15";
 
@@ -94,6 +99,8 @@ export function TransactionForm({
 }) {
   const router = useRouter();
   const exponent = currencyExponent(currency);
+  // Ejemplo de formato en el input: "0.00" (o "0" si la moneda no usa decimales).
+  const amountPlaceholder = exponent === 0 ? "0" : `0.${"0".repeat(exponent)}`;
   const [type, setType] = useState<MovementType>("deposit");
   const [amount, setAmount] = useState("");
   const [counterparty, setCounterparty] = useState("");
@@ -184,77 +191,88 @@ export function TransactionForm({
       <form action={handleSubmit} className="flex flex-col gap-4">
         {banner !== null && <FormErrorBanner>{banner}</FormErrorBanner>}
 
-        <div className="flex flex-col gap-1.5">
-          <span className={labelClassName}>Tipo de movimiento</span>
-          <div
-            aria-label="Tipo de movimiento"
-            className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-elevated p-1"
-            role="radiogroup"
-          >
-            <label className="cursor-pointer">
-              <input
-                checked={type === "deposit"}
-                className="peer sr-only"
-                name="transaction-type"
-                onChange={() => {
-                  setType("deposit");
-                }}
-                type="radio"
-                value="deposit"
-              />
-              <span className="block rounded-md px-3 py-1.5 text-center text-sm font-medium text-muted transition-colors peer-checked:bg-accent/15 peer-checked:text-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
-                ▲ Depósito
-              </span>
-            </label>
-            <label className="cursor-pointer">
-              <input
-                checked={type === "withdraw"}
-                className="peer sr-only"
-                name="transaction-type"
-                onChange={() => {
-                  setType("withdraw");
-                }}
-                type="radio"
-                value="withdraw"
-              />
-              <span className="block rounded-md px-3 py-1.5 text-center text-sm font-medium text-muted transition-colors peer-checked:bg-accent/15 peer-checked:text-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
-                ▼ Extracción
-              </span>
-            </label>
+        <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+          <div className="flex flex-col gap-1.5">
+            <span className={labelClassName}>Tipo de movimiento</span>
+            <div
+              aria-label="Tipo de movimiento"
+              className="grid h-10 grid-cols-2 gap-1 rounded-lg border border-line bg-elevated p-1"
+              role="radiogroup"
+            >
+              <label className="flex cursor-pointer">
+                <input
+                  checked={type === "deposit"}
+                  className="peer sr-only"
+                  name="transaction-type"
+                  onChange={() => {
+                    setType("deposit");
+                  }}
+                  type="radio"
+                  value="deposit"
+                />
+                <span className="flex flex-1 items-center justify-center rounded-md px-3 text-center text-sm font-medium text-muted transition-colors peer-checked:bg-accent/15 peer-checked:text-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
+                  ▲ Depósito
+                </span>
+              </label>
+              <label className="flex cursor-pointer">
+                <input
+                  checked={type === "withdraw"}
+                  className="peer sr-only"
+                  name="transaction-type"
+                  onChange={() => {
+                    setType("withdraw");
+                  }}
+                  type="radio"
+                  value="withdraw"
+                />
+                <span className="flex flex-1 items-center justify-center rounded-md px-3 text-center text-sm font-medium text-muted transition-colors peer-checked:bg-accent/15 peer-checked:text-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
+                  ▼ Extracción
+                </span>
+              </label>
+            </div>
           </div>
-        </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label className={labelClassName} htmlFor="transaction-amount">
-            Monto ({currency})
-          </label>
-          <input
-            aria-describedby={
-              fieldErrors.amount ? "transaction-amount-error" : undefined
-            }
-            aria-invalid={fieldErrors.amount ? true : undefined}
-            autoComplete="off"
-            className={inputClassName}
-            id="transaction-amount"
-            inputMode="decimal"
-            name="amount"
-            onChange={(event) => {
-              handleAmountChange(event.target.value);
-            }}
-            type="text"
-            value={amount}
-          />
-          {fieldErrors.amount ? (
-            <FieldError id="transaction-amount-error">
-              {fieldErrors.amount}
-            </FieldError>
-          ) : (
-            <p className="text-xs text-faint">
-              {exponent === 0
-                ? "Esta moneda no usa decimales."
-                : `Hasta ${exponent} decimales.`}
-            </p>
-          )}
+          <div className="flex flex-col gap-1.5">
+            <label className={labelClassName} htmlFor="transaction-amount">
+              Monto ({currency})
+            </label>
+            <div className="relative">
+              <input
+                aria-describedby={
+                  fieldErrors.amount ? "transaction-amount-error" : undefined
+                }
+                aria-invalid={fieldErrors.amount ? true : undefined}
+                autoComplete="off"
+                className={amountInputClassName}
+                id="transaction-amount"
+                inputMode="decimal"
+                name="amount"
+                onChange={(event) => {
+                  handleAmountChange(event.target.value);
+                }}
+                placeholder={amountPlaceholder}
+                type="text"
+                value={amount}
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 end-3 flex items-center font-mono text-xs text-faint"
+              >
+                {currency}
+              </span>
+            </div>
+            {fieldErrors.amount ? (
+              <FieldError id="transaction-amount-error">
+                {fieldErrors.amount}
+              </FieldError>
+            ) : (
+              <p className="text-xs text-faint">
+                {exponent === 0
+                  ? "Esta moneda no usa decimales."
+                  : `Hasta ${exponent} decimales.`}
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -325,7 +343,11 @@ export function TransactionForm({
         </div>
 
         <div className="flex justify-end">
-          <PrimaryButton disabled={pending} type="submit">
+          <PrimaryButton
+            className="w-full sm:w-auto"
+            disabled={pending}
+            type="submit"
+          >
             {pending ? "Registrando…" : "Registrar movimiento"}
           </PrimaryButton>
         </div>
