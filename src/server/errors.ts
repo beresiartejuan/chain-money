@@ -60,6 +60,30 @@ export class EmailTakenError extends AppError {
   }
 }
 
+/**
+ * Lo mínimo que `toFieldErrors` necesita de un error de Zod. Se define aquí
+ * (en vez de importar tipos internos de zod) para no acoplar los services a
+ * la versión interna de Zod.
+ */
+type ZodLikeError = { issues: { path: PropertyKey[]; message: string }[] };
+
+/**
+ * Convierte un error de Zod en el mapa campo → mensajes que espera la UI
+ * (el `fieldErrors` de `ValidationError`). Implementación única: la usan
+ * todos los services que validan con Zod.
+ */
+export function toFieldErrors(error: ZodLikeError): Record<string, string[]> {
+  const fieldErrors: Record<string, string[]> = {};
+  for (const issue of error.issues) {
+    const field = String(issue.path[0] ?? "");
+    if (field === "") continue;
+    const messages = fieldErrors[field] ?? [];
+    messages.push(issue.message);
+    fieldErrors[field] = messages;
+  }
+  return fieldErrors;
+}
+
 /** Validación de entrada rechazada, con un error por campo para la UI. */
 export class ValidationError extends AppError {
   /** Mensajes por campo (clave = nombre del campo del formulario). */

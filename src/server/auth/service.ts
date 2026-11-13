@@ -5,6 +5,7 @@ import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import { type Session, sessions, type User, users } from "@/db/schema";
 import { encrypt } from "@/lib/crypto/aead";
 import { hashPassword, verifyPassword } from "@/lib/crypto/password";
+import { generateAccessToken } from "@/lib/crypto/token";
 import { newId } from "@/lib/ids";
 import { generateRecoveryPhrase, parseRecoveryPhrase } from "@/lib/recovery";
 import {
@@ -18,6 +19,7 @@ import {
   EmailTakenError,
   InvalidCredentialsError,
   RateLimitError,
+  toFieldErrors,
   ValidationError,
 } from "@/server/errors";
 import { checkRateLimit } from "@/server/rate-limit";
@@ -30,29 +32,6 @@ import { RATE_LIMITS, rateLimitKey } from "@/server/rate-limits";
  * Handlers o jobs. `actions.ts` es la capa delgada que valida y setea la
  * cookie.
  */
-
-/**
- * Lo mínimo que `toFieldErrors` necesita de un error de Zod. Se define aquí
- * (en vez de importar tipos internos de zod) para no acoplar el service a la
- * versión interna de Zod.
- */
-type ZodLikeError = { issues: { path: PropertyKey[]; message: string }[] };
-
-/**
- * Convierte un error de Zod en el mapa campo → mensajes que espera la UI.
- * Exportado para que `recovery.ts` use la misma conversión.
- */
-export function toFieldErrors(error: ZodLikeError): Record<string, string[]> {
-  const fieldErrors: Record<string, string[]> = {};
-  for (const issue of error.issues) {
-    const field = String(issue.path[0] ?? "");
-    if (field === "") continue;
-    const messages = fieldErrors[field] ?? [];
-    messages.push(issue.message);
-    fieldErrors[field] = messages;
-  }
-  return fieldErrors;
-}
 
 /** Tipo de db esperado por el service: lo que produce `drizzle()` libsql. */
 type Db = LibSQLDatabase;
@@ -69,6 +48,31 @@ let dummyHashPromise: Promise<string> | null = null;
 async function getDummyHash(): Promise<string> {
   dummyHashPromise ??= hashPassword("timing-equalizer-dummy-password");
   return dummyHashPromise;
+}
+
+/**
+ * Recorre la cadena de `cause` buscando la violación UNIQUE de `users.email`:
+ * drizzle envuelve los errores de query en `DrizzleQueryError`, cuyo `cause`
+ * es el error del driver libSQL con `code` `SQLITE_CONSTRAINT_UNIQUE` (o el
+ * genérico `SQLITE_CONSTRAINT`) y mensaje `UNIQUE constraint failed:
+ * users.email`. Se exige el nombre de la columna para no confundir otras
+ * violaciones (p. ej. una colisión de `id`) con un email ya registrado.
+ */
+function isEmailUniqueViolation(error: unknown): boolean {
+  for (
+    let current: unknown = error;
+    current instanceof Error;
+    current = current.cause
+  ) {
+    const code = (current as { code?: unknown }).code;
+    if (
+      (code === "SQLITE_CONSTRAINT_UNIQUE" || code === "SQLITE_CONSTRAINT") &&
+      current.message.includes("UNIQUE constraint failed: users.email")
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Resultado de registrar: el usuario creado y su sesión ya activa. */
@@ -143,7 +147,8 @@ export async function registerUser(
   const data: RegisterInput = parsed.data;
 
   // Chequeo explícito de unicidad para dar el error de dominio
-  // `email_taken` (más claro que un UNIQUE violation crudo).
+  // `email_taken` sin pagar el hash scrypt. No es atómico: la carrera entre
+  // este select y el insert la cierra el UNIQUE de `users.email` (ver abajo).
   const existing = await db
     .select({ id: users.id })
     .from(users)
@@ -165,14 +170,25 @@ export async function registerUser(
   const passwordHash = await hashPassword(data.password);
   const userId = newId();
 
-  await db.insert(users).values({
-    id: userId,
-    email: data.email,
-    passwordHash,
-    name: data.name,
-    recoveryPhraseEncrypted,
-    recoveryPhraseHash,
-  });
+  // El chequeo previo no cierra la carrera: dos registros simultáneos con el
+  // mismo email pasan ambos el select y el segundo INSERT choca con el UNIQUE
+  // de `users.email`. Esa violación es la misma respuesta de dominio que el
+  // chequeo previo (`email_taken`), no un 500.
+  try {
+    await db.insert(users).values({
+      id: userId,
+      email: data.email,
+      passwordHash,
+      name: data.name,
+      recoveryPhraseEncrypted,
+      recoveryPhraseHash,
+    });
+  } catch (error) {
+    if (isEmailUniqueViolation(error)) {
+      throw new EmailTakenError();
+    }
+    throw error;
+  }
 
   const created = await db
     .select()
@@ -281,7 +297,6 @@ export async function createSessionRow(
   db: Db,
   userId: string,
 ): Promise<CreateSessionResult> {
-  const { generateAccessToken } = await import("@/lib/crypto/token");
   const token = generateAccessToken();
   const now = Date.now();
 

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { count, desc, eq, inArray, sql } from "drizzle-orm";
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import {
   boxAccess,
@@ -12,17 +12,10 @@ import {
 } from "@/db/schema";
 import { isSupportedCurrency } from "@/lib/currency";
 import { newId } from "@/lib/ids";
-import {
-  LimitReachedError,
-  NotFoundError,
-  PermissionError,
-  ValidationError,
-} from "@/server/errors";
-import {
-  parsePermissionsJson,
-  resolveEffectiveAccess,
-} from "@/server/permissions/access";
-import { requireBoxAccess } from "@/server/permissions/assert";
+import { withBusyRetry } from "@/server/busy-retry";
+import { LimitReachedError, ValidationError } from "@/server/errors";
+import { parsePermissionsJson } from "@/server/permissions/access";
+import { requireBoxAccess, requireBoxOwner } from "@/server/permissions/assert";
 
 /**
  * Lógica de negocio de alcancías, pura respecto al request: cada función
@@ -49,19 +42,6 @@ import {
 } from "@/lib/validation/box-name";
 
 export { BOX_NAME_MAX_LENGTH, BOX_NAME_MIN_LENGTH };
-
-/**
- * Reintentos ante `SQLITE_BUSY` en el `BEGIN IMMEDIATE` de la transacción.
- * El driver local (@libsql/client 0.18) abre cada transacción con busy
- * timeout 0 (tursodatabase/libsql-client-ts#288): si otra transacción
- * escribiendo gana el lock primero, la nuestra falla al instante. La
- * escritura es igual de válida, así que se reintenta con backoff corto en
- * vez de propagar un error 500 al usuario. `LimitReachedError` y
- * `ValidationError` NUNCA se reintentan (son respuestas de dominio, no
- * contention).
- */
-const BUSY_RETRY_MAX_ATTEMPTS = 3;
-const BUSY_RETRY_BASE_DELAY_MS = 25;
 
 /** Entrada de creación: name sin normalizar y código de moneda. */
 export type CreateBoxInput = {
@@ -103,30 +83,6 @@ function validateBoxInput(input: CreateBoxInput): void {
   if (Object.keys(fieldErrors).length > 0) {
     throw new ValidationError(fieldErrors);
   }
-}
-
-/**
- * Recorre la cadena de `cause` buscando el code `SQLITE_BUSY` de libSQL:
- * drizzle envuelve los errores de query en `DrizzleQueryError`, cuyo
- * `cause` es el error del driver con `code: "SQLITE_BUSY"`.
- */
-function isSqliteBusyError(error: unknown): boolean {
-  for (
-    let current: unknown = error;
-    current instanceof Error;
-    current = current.cause
-  ) {
-    const code = (current as { code?: unknown }).code;
-    if (code === "SQLITE_BUSY") {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** Espera `ms` milisegundos (para el backoff entre reintentos). */
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -182,8 +138,7 @@ async function insertBoxWithinLimit(
  * 2. Verifica que el user exista: la FK fallaría igual en el insert, pero
  *    el chequeo explícito da un error claro en vez de una FK violation.
  * 3. Corre la transacción count + insert; ante `SQLITE_BUSY` (lock tomado
- *    por otra transacción, ver comentario de `BUSY_RETRY_MAX_ATTEMPTS`)
- *    reintenta con backoff corto.
+ *    por otra transacción, ver `withBusyRetry`) reintenta con backoff corto.
  *
  * @throws ValidationError si name/currency no pasan la validación.
  * @throws LimitReachedError si el usuario ya tiene el máximo de alcancías.
@@ -208,24 +163,9 @@ export async function createBox(
   const name = input.name.trim();
   const { currency } = input;
 
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= BUSY_RETRY_MAX_ATTEMPTS; attempt++) {
-    try {
-      return await insertBoxWithinLimit(db, userId, name, currency);
-    } catch (error) {
-      if (error instanceof LimitReachedError) {
-        throw error; // respuesta de dominio: no es contention
-      }
-      if (isSqliteBusyError(error) && attempt < BUSY_RETRY_MAX_ATTEMPTS) {
-        lastError = error;
-        await delay(BUSY_RETRY_BASE_DELAY_MS * attempt);
-        continue;
-      }
-      throw error;
-    }
-  }
-  // Inalcanzable: el loop siempre retorna o lanza. Guarda para TS.
-  throw lastError;
+  // `LimitReachedError` es una respuesta de dominio: `withBusyRetry` solo
+  // reintenta SQLITE_BUSY y la deja propagar intacta.
+  return withBusyRetry(() => insertBoxWithinLimit(db, userId, name, currency));
 }
 
 /**
@@ -397,8 +337,8 @@ export async function getBox(
  * inexistente ven `NotFoundError` (no se filtra la existencia a extraños,
  * igual que en `getBox`).
  *
- * T048: la decisión de ownership sale de `resolveEffectiveAccess`
- * (`@/server/permissions/access`), no de queries propias de este service.
+ * T048: la decisión de ownership sale de `requireBoxOwner`
+ * (`@/server/permissions/assert`), no de queries propias de este service.
  */
 export async function renameBox(
   db: Db,
@@ -415,23 +355,7 @@ export async function renameBox(
     });
   }
 
-  const access = await resolveEffectiveAccess(db, userId, boxId);
-  if (!access.boxExists || !access.isOwner) {
-    // Box inexistente y extraño comparten 404 (no se filtra la existencia);
-    // guest conocido (con filas de access) → `forbidden` explícito.
-    if (access.boxExists) {
-      const hasAccessRow = await db
-        .select({ id: boxAccess.id })
-        .from(boxAccess)
-        .where(and(eq(boxAccess.boxId, boxId), eq(boxAccess.userId, userId)))
-        .limit(1);
-      if (hasAccessRow.length === 0) {
-        throw new NotFoundError();
-      }
-      throw new PermissionError();
-    }
-    throw new NotFoundError();
-  }
+  await requireBoxOwner(db, userId, boxId);
 
   const updated = await db
     .update(savingsBoxes)

@@ -8,12 +8,13 @@ import { hashPassword } from "@/lib/crypto/password";
 import { constantTimeEqual } from "@/lib/crypto/token";
 import { parseRecoveryPhrase } from "@/lib/recovery";
 import { type RecoverInput, recoverSchema } from "@/lib/validation/auth";
-import { toFieldErrors } from "@/server/auth/service";
+import { withBusyRetry } from "@/server/busy-retry";
 import {
   InvalidCredentialsError,
   NoRecoveryPhraseError,
   RateLimitError,
   RecoveryPhraseUnreadableError,
+  toFieldErrors,
   ValidationError,
 } from "@/server/errors";
 import { checkRateLimit } from "@/server/rate-limit";
@@ -146,7 +147,8 @@ export async function revealRecoveryPhrase(
  * (T035/T036): reset de password y borrado de TODAS las sesiones.
  *
  * Flujo: validación → rate limit por email (5/10 min) → lookup → verificación
- * de la frase → reset de password → delete de sesiones.
+ * de la frase → reset de password + delete de sesiones (atómicos, en una
+ * misma transacción).
  *
  * Email inexistente, frase incorrecta y `recoveryPhraseHash` null (cuenta
  * previa a T033) producen exactamente el mismo `InvalidCredentialsError`
@@ -224,13 +226,29 @@ export async function recoverAccount(
   }
 
   // 5. Reset de password (scrypt; el password plano nunca llega a la DB).
+  //    El hash se calcula FUERA de la transacción: scrypt es lento y no debe
+  //    sostener el lock de escritura.
   const passwordHash = await hashPassword(data.newPassword);
-  await db.update(users).set({ passwordHash }).where(eq(users.id, user.id));
 
-  // 6. Matar TODAS las sesiones del usuario: cualquier dispositivo con
-  //    sesión activa queda deslogueado (el hash del token de su cookie ya
-  //    no corresponde a ninguna fila).
-  await db.delete(sessions).where(eq(sessions.userId, user.id));
+  // 6. Reset + matar TODAS las sesiones del usuario, en una sola
+  //    transacción: si el delete falla, el password tampoco cambia (nunca
+  //    quedan sesiones viejas vivas con el password ya reseteado). Cualquier
+  //    dispositivo con sesión activa queda deslogueado (el hash del token de
+  //    su cookie ya no corresponde a ninguna fila). `updatedAt` se bumpea a
+  //    mano: el schema solo lo asigna al insertar.
+  //    Pasar a `db.transaction` abre un `BEGIN IMMEDIATE` con busy timeout 0
+  //    (ver `withBusyRetry`): se reintenta ante SQLITE_BUSY para que una
+  //    escritura concurrente no convierta el reset en un 500. Re-ejecutar el
+  //    callback es seguro (es idempotente).
+  await withBusyRetry(() =>
+    db.transaction(async (tx) => {
+      await tx
+        .update(users)
+        .set({ passwordHash, updatedAt: Date.now() })
+        .where(eq(users.id, user.id));
+      await tx.delete(sessions).where(eq(sessions.userId, user.id));
+    }),
+  );
 
   return { ok: true };
 }

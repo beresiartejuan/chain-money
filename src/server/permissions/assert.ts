@@ -1,7 +1,12 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
-import { type Permission, type SavingsBox, savingsBoxes } from "@/db/schema";
+import {
+  boxAccess,
+  type Permission,
+  type SavingsBox,
+  savingsBoxes,
+} from "@/db/schema";
 import { NotFoundError, PermissionError } from "@/server/errors";
 import {
   type EffectiveAccess,
@@ -108,4 +113,50 @@ export async function requireBoxAccess(
   }
 
   return { box, isOwner, permissions };
+}
+
+/**
+ * Gate de owner para las operaciones que solo el dueño de la alcancía puede
+ * hacer (renombrar, crear/listar/revocar/expirar tokens). Devuelve la fila
+ * de la alcancía para que el caller no tenga que releerla.
+ *
+ * - Alcancía inexistente → `NotFoundError`.
+ * - Extraño sin relación (ni owner ni fila en `box_access`) →
+ *   `NotFoundError` con el MISMO mensaje que la inexistente: 404 oculto, no
+ *   se filtra que la alcancía existe.
+ * - Guest conocido (tiene fila en `box_access`, aunque su set de permisos
+ *   esté vacío o corrupto) → `PermissionError` explícito: ya sabe que la
+ *   alcancía existe y no puede hacer esto aunque tenga todos los permisos
+ *   delegables.
+ * - Owner → la fila de la alcancía.
+ */
+export async function requireBoxOwner(
+  db: Db,
+  userId: string,
+  boxId: string,
+): Promise<SavingsBox> {
+  const boxes = await db
+    .select()
+    .from(savingsBoxes)
+    .where(eq(savingsBoxes.id, boxId))
+    .limit(1);
+  const box = boxes[0];
+
+  if (!box) {
+    throw new NotFoundError("La alcancía no existe.");
+  }
+  if (box.ownerId === userId) {
+    return box;
+  }
+
+  const accessRows = await db
+    .select({ id: boxAccess.id })
+    .from(boxAccess)
+    .where(and(eq(boxAccess.boxId, boxId), eq(boxAccess.userId, userId)))
+    .limit(1);
+  if (accessRows.length === 0) {
+    // Extraño: sin filas de access, se trata como inexistente (404).
+    throw new NotFoundError("La alcancía no existe.");
+  }
+  throw new PermissionError();
 }

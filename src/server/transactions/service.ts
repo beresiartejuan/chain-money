@@ -9,9 +9,11 @@ import {
 import { currencyExponent } from "@/lib/currency";
 import { newId } from "@/lib/ids";
 import { transactionSchema } from "@/lib/validation/transaction";
+import { withBusyRetry } from "@/server/busy-retry";
 import {
   InsufficientFundsError,
   PermissionError,
+  toFieldErrors,
   ValidationError,
 } from "@/server/errors";
 import { hasPermission } from "@/server/permissions/access";
@@ -33,26 +35,6 @@ import { ALLOW_NEGATIVE_BALANCE } from "@/server/transactions/config";
 
 /** Tipo de db esperado por el service: lo que produce `drizzle()` libsql. */
 type Db = LibSQLDatabase;
-
-/**
- * Lo mínimo que `toFieldErrors` necesita de un error de Zod (mismo patrón
- * que en `@/server/auth/service`): se define acá para no acoplar este
- * service a la versión interna de Zod ni al módulo de auth.
- */
-type ZodLikeError = { issues: { path: PropertyKey[]; message: string }[] };
-
-/** Convierte un error de Zod en el mapa campo → mensajes que espera la UI. */
-function toFieldErrors(error: ZodLikeError): Record<string, string[]> {
-  const fieldErrors: Record<string, string[]> = {};
-  for (const issue of error.issues) {
-    const field = String(issue.path[0] ?? "");
-    if (field === "") continue;
-    const messages = fieldErrors[field] ?? [];
-    messages.push(issue.message);
-    fieldErrors[field] = messages;
-  }
-  return fieldErrors;
-}
 
 /**
  * Entrada cruda de creación (antes de validar): los valores llegan como
@@ -83,44 +65,6 @@ export type ResetBoxResult = {
   /** Balance de la alcancía tras la operación: siempre 0. */
   balanceMinor: number;
 };
-
-/**
- * Reintentos ante `SQLITE_BUSY` en el `BEGIN IMMEDIATE` de la transacción.
- * El driver local (@libsql/client 0.18) abre cada transacción con busy
- * timeout 0 (tursodatabase/libsql-client-ts#288): si otra transacción
- * escribiendo gana el lock primero, la nuestra falla al instante. La
- * escritura es igual de válida, así que se reintenta con backoff corto en
- * vez de propagar un error 500 al usuario. `InsufficientFundsError` NUNCA
- * se reintenta (es una respuesta de dominio, no contention).
- */
-const BUSY_RETRY_MAX_ATTEMPTS = 3;
-const BUSY_RETRY_BASE_DELAY_MS = 25;
-
-/**
- * Recorre la cadena de `cause` buscando el code `SQLITE_BUSY` de libSQL:
- * drizzle envuelve los errores de query en `DrizzleQueryError`, cuyo
- * `cause` es el error del driver con `code: "SQLITE_BUSY"`. El `BEGIN
- * IMMEDIATE` falla antes de pasar por drizzle (error crudo del client), y
- * el recorrido por `cause` también lo alcanza.
- */
-function isSqliteBusyError(error: unknown): boolean {
-  for (
-    let current: unknown = error;
-    current instanceof Error;
-    current = current.cause
-  ) {
-    const code = (current as { code?: unknown }).code;
-    if (code === "SQLITE_BUSY") {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** Espera `ms` milisegundos (para el backoff entre reintentos). */
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 /**
  * Lo que `db` y el `tx` de una transacción comparten para los helpers de
@@ -203,15 +147,6 @@ async function insertWithdrawWithinBalance(
 }
 
 /**
- * Ante `SQLITE_BUSY` el rollback automático del driver dejó la transacción
- * limpia: si el `BEGIN IMMEDIATE` falló, la tx nunca se abrió; si falló el
- * COMMIT, `Sqlite3Transaction.commit()` ya devolvió la conexión al pool y
- * `release` hace ROLLBACK de lo que quedara abierto. El reintento arranca
- * una transacción nueva, así que re-ejecutar el callback (select + insert
- * con un id/createdAt frescos) es correcto y no duplica filas.
- */
-
-/**
  * Crea una transacción (deposit/withdraw) en la alcancía `boxId` a nombre
  * de `userId`:
  *
@@ -233,8 +168,9 @@ async function insertWithdrawWithinBalance(
  *    `withdraw` corre DENTRO de una transacción `BEGIN IMMEDIATE` que
  *    primero calcula el balance (misma fórmula de `boxBalance`) y lanza
  *    `InsufficientFundsError` si `balance - amount < 0`, antes de insertar.
- *    Ante `SQLITE_BUSY` (lock tomado por otra transacción, ver comentario
- *    de `BUSY_RETRY_MAX_ATTEMPTS`) reintenta con backoff corto.
+ *    Ante `SQLITE_BUSY` (lock tomado por otra transacción, ver
+ *    `withBusyRetry`) reintenta con backoff corto; `InsufficientFundsError`
+ *    es una respuesta de dominio y nunca se reintenta.
  *    Los deposits no consultan balance: siempre se permiten.
  *
  * @throws NotFoundError si la box no existe o `userId` no tiene relación.
@@ -273,24 +209,7 @@ export async function createTransaction(
   };
 
   if (type === "withdraw" && !ALLOW_NEGATIVE_BALANCE) {
-    let lastError: unknown;
-    for (let attempt = 1; attempt <= BUSY_RETRY_MAX_ATTEMPTS; attempt++) {
-      try {
-        return await insertWithdrawWithinBalance(db, values);
-      } catch (error) {
-        if (error instanceof InsufficientFundsError) {
-          throw error; // respuesta de dominio: no es contention
-        }
-        if (isSqliteBusyError(error) && attempt < BUSY_RETRY_MAX_ATTEMPTS) {
-          lastError = error;
-          await delay(BUSY_RETRY_BASE_DELAY_MS * attempt);
-          continue;
-        }
-        throw error;
-      }
-    }
-    // Inalcanzable: el loop siempre retorna o lanza. Guarda para TS.
-    throw lastError;
+    return withBusyRetry(() => insertWithdrawWithinBalance(db, values));
   }
 
   // Deposit (o withdraw con ALLOW_NEGATIVE_BALANCE = true): insert directo,
@@ -337,10 +256,11 @@ async function resetBoxWithinTransaction(
  *    necesita `reset:box` explícito en su `box_access` → si no,
  *    `PermissionError`.
  * 3. Transacción de DB (`BEGIN IMMEDIATE`, con reintentos ante
- *    `SQLITE_BUSY` igual que `createTransaction`): balance ≠ 0 → inserta la
- *    transacción `reset` con nota `RESET_NOTE`, `counterparty: null` y
- *    `createdBy: userId` (atribución forzada); balance 0 → no-op sin
- *    insertar. En ambos casos devuelve `balanceMinor: 0`.
+ *    `SQLITE_BUSY` vía `withBusyRetry`, igual que `createTransaction`):
+ *    balance ≠ 0 → inserta la transacción `reset` con nota `RESET_NOTE`,
+ *    `counterparty: null` y `createdBy: userId` (atribución forzada);
+ *    balance 0 → no-op sin insertar. En ambos casos devuelve
+ *    `balanceMinor: 0`.
  *
  * @throws NotFoundError si la box no existe o `userId` no tiene relación.
  * @throws PermissionError si no tiene `reset:box`.
@@ -356,19 +276,5 @@ export async function resetBox(
     throw new PermissionError();
   }
 
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= BUSY_RETRY_MAX_ATTEMPTS; attempt++) {
-    try {
-      return await resetBoxWithinTransaction(db, userId, boxId);
-    } catch (error) {
-      if (isSqliteBusyError(error) && attempt < BUSY_RETRY_MAX_ATTEMPTS) {
-        lastError = error;
-        await delay(BUSY_RETRY_BASE_DELAY_MS * attempt);
-        continue;
-      }
-      throw error;
-    }
-  }
-  // Inalcanzable: el loop siempre retorna o lanza. Guarda para TS.
-  throw lastError;
+  return withBusyRetry(() => resetBoxWithinTransaction(db, userId, boxId));
 }

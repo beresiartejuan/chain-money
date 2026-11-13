@@ -12,10 +12,10 @@ import {
 } from "@/db/schema";
 import { generateAccessToken, hashAccessToken } from "@/lib/crypto/token";
 import { newId } from "@/lib/ids";
+import { withBusyRetry } from "@/server/busy-retry";
 import {
   NotFoundError,
   OwnBoxRedeemError,
-  PermissionError,
   RateLimitError,
   TokenAlreadyRedeemedError,
   TokenExpiredError,
@@ -27,9 +27,9 @@ import {
   combinePermissions,
   isPermission,
   parsePermissionsJson,
-  resolveEffectiveAccess,
   serializePermissionsJson,
 } from "@/server/permissions/access";
+import { requireBoxOwner } from "@/server/permissions/assert";
 import { checkRateLimit } from "@/server/rate-limit";
 import { RATE_LIMITS, rateLimitKey } from "@/server/rate-limits";
 
@@ -114,8 +114,8 @@ function validateTokenPermissions(input: readonly unknown[]): Permission[] {
 /**
  * Crea un token de un solo uso para compartir la alcancía `boxId` (T049).
  *
- * - **Solo owner** (T048): la decisión sale de `resolveEffectiveAccess`,
- *   igual que en `renameBox`. Guest conocido (con `box_access`) →
+ * - **Solo owner** (T048): la decisión sale de `requireBoxOwner`, igual
+ *   que en `renameBox`. Guest conocido (con `box_access`) →
  *   `PermissionError` (ya sabe que la box existe); extraño sin relación y
  *   box inexistente → `NotFoundError` (no se filtra la existencia).
  * - Valida permisos (no vacío, ⊆ catálogo) **antes** de generar el token.
@@ -133,25 +133,7 @@ export async function createToken(
   boxId: string,
   permissions: readonly unknown[],
 ): Promise<CreateTokenResult> {
-  const access = await resolveEffectiveAccess(db, userId, boxId);
-
-  if (!access.boxExists) {
-    throw new NotFoundError("La alcancía no existe.");
-  }
-  if (!access.isOwner) {
-    // Extraño con box existente pero sin filas de access → 404 (no se
-    // revela la existencia); guest con access → 403 explícito, consistente
-    // con `renameBox`.
-    const hasAccessRow = await db
-      .select({ id: boxAccess.id })
-      .from(boxAccess)
-      .where(and(eq(boxAccess.boxId, boxId), eq(boxAccess.userId, userId)))
-      .limit(1);
-    if (hasAccessRow.length === 0) {
-      throw new NotFoundError();
-    }
-    throw new PermissionError();
-  }
+  await requireBoxOwner(db, userId, boxId);
 
   const validated = validateTokenPermissions(permissions);
 
@@ -196,7 +178,8 @@ export async function createToken(
  * 3. Owner check: `createdBy === userId` o `box.ownerId === userId` →
  *    `OwnBoxRedeemError` (el canje es para otorgar acceso a terceros).
  * 4. **Transacción** (`BEGIN IMMEDIATE` default del driver libsql, igual
- *    que `createBox`): re-check de `status === 'active'` (otro request
+ *    que `createBox`, con reintentos ante `SQLITE_BUSY` vía
+ *    `withBusyRetry`): re-check de `status === 'active'` (otro request
  *    pudo canjear entre el lookup y el lock), update compare-and-set
  *    `WHERE status = 'active'` + insert/update de `box_access`.
  *    - status `expired` → `TokenExpiredError`; `redeemed` →
@@ -268,105 +251,84 @@ export async function redeemToken(
     throw new OwnBoxRedeemError();
   }
 
-  return db.transaction(async (tx): Promise<RedeemTokenResult> => {
-    // Re-check dentro del lock: otro request pudo canjear el token entre
-    // el lookup inicial y el `BEGIN IMMEDIATE`.
-    const locked = await tx
-      .select()
-      .from(boxTokens)
-      .where(eq(boxTokens.id, token.id))
-      .limit(1);
-    const current = locked[0];
-    if (!current || current.status !== "active") {
-      throw statusError(current?.status);
-    }
+  // Dos canjes simultáneos de tokens distintos pueden chocar en el
+  // `BEGIN IMMEDIATE` (SQLITE_BUSY con busy timeout 0 del driver): se
+  // reintenta con backoff corto en vez de devolver un 500. Re-ejecutar el
+  // callback es seguro: relee el status del token bajo lock y el CAS
+  // `WHERE status = 'active'` impide canjear dos veces; los errores de
+  // dominio (token ya canjeado/expirado) no se reintentan.
+  return withBusyRetry(() =>
+    db.transaction(async (tx): Promise<RedeemTokenResult> => {
+      // Re-check dentro del lock: otro request pudo canjear el token entre
+      // el lookup inicial y el `BEGIN IMMEDIATE`.
+      const locked = await tx
+        .select()
+        .from(boxTokens)
+        .where(eq(boxTokens.id, token.id))
+        .limit(1);
+      const current = locked[0];
+      if (!current || current.status !== "active") {
+        throw statusError(current?.status);
+      }
 
-    // Compare-and-set: solo marca `redeemed` si sigue `active`. Si otro
-    // request ganó la carrera, el WHERE no matchea y el rollback deshace
-    // todo.
-    const updated = await tx
-      .update(boxTokens)
-      .set({
-        status: "redeemed",
-        redeemedAt: Date.now(),
-        redeemedBy: userId,
-      })
-      .where(and(eq(boxTokens.id, current.id), eq(boxTokens.status, "active")))
-      .returning();
-    const redeemedRow = updated[0];
-    if (!redeemedRow) {
-      // Alguien canjeó entre el re-check y el update (no debería pasar con
-      // el lock, pero el CAS es la última línea de defensa).
-      throw new TokenAlreadyRedeemedError();
-    }
+      // Compare-and-set: solo marca `redeemed` si sigue `active`. Si otro
+      // request ganó la carrera, el WHERE no matchea y el rollback deshace
+      // todo.
+      const updated = await tx
+        .update(boxTokens)
+        .set({
+          status: "redeemed",
+          redeemedAt: Date.now(),
+          redeemedBy: userId,
+        })
+        .where(
+          and(eq(boxTokens.id, current.id), eq(boxTokens.status, "active")),
+        )
+        .returning();
+      const redeemedRow = updated[0];
+      if (!redeemedRow) {
+        // Alguien canjeó entre el re-check y el update (no debería pasar con
+        // el lock, pero el CAS es la última línea de defensa).
+        throw new TokenAlreadyRedeemedError();
+      }
 
-    // Acceso: si (boxId, userId) ya existe (unique), unir permisos; si no,
-    // insertar. Parsear los permisos del token (JSON tolerante) y
-    // serializar la unión a la forma canónica.
-    const tokenPermissions = parsePermissionsJson(redeemedRow.permissions);
-    const existingAccess = await tx
-      .select()
-      .from(boxAccess)
-      .where(
-        and(eq(boxAccess.boxId, token.boxId), eq(boxAccess.userId, userId)),
-      )
-      .limit(1);
-    const existing = existingAccess[0];
+      // Acceso: si (boxId, userId) ya existe (unique), unir permisos; si no,
+      // insertar. Parsear los permisos del token (JSON tolerante) y
+      // serializar la unión a la forma canónica.
+      const tokenPermissions = parsePermissionsJson(redeemedRow.permissions);
+      const existingAccess = await tx
+        .select()
+        .from(boxAccess)
+        .where(
+          and(eq(boxAccess.boxId, token.boxId), eq(boxAccess.userId, userId)),
+        )
+        .limit(1);
+      const existing = existingAccess[0];
 
-    if (existing) {
-      const merged = serializePermissionsJson(
-        combinePermissions([
-          parsePermissionsJson(existing.permissions),
-          tokenPermissions,
-        ]),
-      );
-      await tx
-        .update(boxAccess)
-        .set({ permissions: merged, tokenId: token.id })
-        .where(eq(boxAccess.id, existing.id));
-    } else {
-      await tx.insert(boxAccess).values({
-        id: newId(),
-        boxId: token.boxId,
-        userId,
-        tokenId: token.id,
-        permissions: serializePermissionsJson(tokenPermissions),
-      });
-    }
+      if (existing) {
+        const merged = serializePermissionsJson(
+          combinePermissions([
+            parsePermissionsJson(existing.permissions),
+            tokenPermissions,
+          ]),
+        );
+        await tx
+          .update(boxAccess)
+          .set({ permissions: merged, tokenId: token.id })
+          .where(eq(boxAccess.id, existing.id));
+      } else {
+        await tx.insert(boxAccess).values({
+          id: newId(),
+          boxId: token.boxId,
+          userId,
+          tokenId: token.id,
+          permissions: serializePermissionsJson(tokenPermissions),
+        });
+      }
 
-    return { boxId: token.boxId };
-  });
-}
-
-/**
- * Gate de owner compartido por las mutaciones/consulta de tokens (T052/T053):
- * mismas reglas que `createToken`/`renameBox` — box inexistente o extraño
- * (sin filas de access) → `NotFoundError` (no se filtra la existencia de la
- * box); guest con access → `PermissionError` explícito. La decisión de
- * ownership sale de `resolveEffectiveAccess`, no de queries propias.
- */
-async function requireTokenBoxOwner(
-  db: Db,
-  userId: string,
-  boxId: string,
-): Promise<void> {
-  const access = await resolveEffectiveAccess(db, userId, boxId);
-  if (!access.boxExists) {
-    throw new NotFoundError("La alcancía no existe.");
-  }
-  if (!access.isOwner) {
-    // Extraño con box existente pero sin filas de access → 404 (no se
-    // revela la existencia); guest con access → 403 explícito.
-    const hasAccessRow = await db
-      .select({ id: boxAccess.id })
-      .from(boxAccess)
-      .where(and(eq(boxAccess.boxId, boxId), eq(boxAccess.userId, userId)))
-      .limit(1);
-    if (hasAccessRow.length === 0) {
-      throw new NotFoundError();
-    }
-    throw new PermissionError();
-  }
+      return { boxId: token.boxId };
+    }),
+  );
 }
 
 /** Mapea el status de un token al error de dominio que corresponde. */
@@ -421,7 +383,7 @@ export async function revokeToken(
     throw new NotFoundError("El token no existe.");
   }
 
-  await requireTokenBoxOwner(db, userId, token.boxId);
+  await requireBoxOwner(db, userId, token.boxId);
 
   if (token.status === "redeemed") {
     throw new TokenAlreadyRedeemedError(
@@ -468,7 +430,7 @@ export async function expireToken(
     throw new NotFoundError("El token no existe.");
   }
 
-  await requireTokenBoxOwner(db, userId, token.boxId);
+  await requireBoxOwner(db, userId, token.boxId);
 
   if (token.status === "redeemed") {
     throw new TokenAlreadyRedeemedError();
@@ -524,7 +486,7 @@ export async function listTokens(
   userId: string,
   boxId: string,
 ): Promise<TokenSummary[]> {
-  await requireTokenBoxOwner(db, userId, boxId);
+  await requireBoxOwner(db, userId, boxId);
 
   const rows = await db
     .select({
