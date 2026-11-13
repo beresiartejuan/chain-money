@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatFromMinorUnits, parseAmountToMinorUnits } from "@/lib/money";
+import {
+  formatFromMinorUnits,
+  formatSignedMinorUnits,
+  parseAmountToMinorUnits,
+} from "@/lib/money";
 
 describe("parseAmountToMinorUnits", () => {
   it("parses a valid decimal with 2 decimals", () => {
@@ -87,5 +91,36 @@ describe("formatFromMinorUnits", () => {
   it("rejects non-integer or negative exponent", () => {
     expect(() => formatFromMinorUnits(1234, -1)).toThrowError();
     expect(() => formatFromMinorUnits(1234, 1.5)).toThrowError();
+  });
+});
+
+describe("formatSignedMinorUnits", () => {
+  it("formats non-negative values like formatFromMinorUnits", () => {
+    expect(formatSignedMinorUnits(1234, 2)).toBe("12.34");
+    expect(formatSignedMinorUnits(1200, 0)).toBe("1200");
+    expect(formatSignedMinorUnits(5, 2)).toBe("0.05");
+    expect(formatSignedMinorUnits(0, 2)).toBe("0.00");
+  });
+
+  it("prefixes negative values with a minus sign", () => {
+    expect(formatSignedMinorUnits(-1234, 2)).toBe("-12.34");
+    expect(formatSignedMinorUnits(-1200, 0)).toBe("-1200");
+    expect(formatSignedMinorUnits(-5, 2)).toBe("-0.05");
+  });
+
+  it("does not render negative zero with a sign", () => {
+    expect(formatSignedMinorUnits(-0, 2)).toBe("0.00");
+  });
+
+  it("rejects non-integer minor units, positive or negative", () => {
+    expect(() => formatSignedMinorUnits(12.5, 2)).toThrowError();
+    expect(() => formatSignedMinorUnits(-12.5, 2)).toThrowError();
+    expect(() => formatSignedMinorUnits(Number.NaN, 2)).toThrowError();
+    expect(() => formatSignedMinorUnits(-Infinity, 2)).toThrowError();
+  });
+
+  it("rejects non-integer or negative exponent", () => {
+    expect(() => formatSignedMinorUnits(1234, -1)).toThrowError();
+    expect(() => formatSignedMinorUnits(-1234, 1.5)).toThrowError();
   });
 });

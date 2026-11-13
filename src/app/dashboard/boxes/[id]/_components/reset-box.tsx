@@ -6,7 +6,7 @@ import { FormErrorBanner } from "@/app/(auth)/_components/form-fields";
 import { Modal } from "@/app/dashboard/_components/modal";
 import { SmallButton } from "@/app/dashboard/_components/ui";
 import { currencyExponent } from "@/lib/currency";
-import { formatFromMinorUnits } from "@/lib/money";
+import { formatSignedMinorUnits } from "@/lib/money";
 import { resetBoxAction } from "@/server/transactions/actions";
 
 /**
@@ -39,7 +39,8 @@ export function ResetBox({
   const [banner, setBanner] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
-  const formattedBalance = formatFromMinorUnits(balanceMinor, exponent);
+  // Con signo: el reset también aplica a un balance negativo (T061).
+  const formattedBalance = formatSignedMinorUnits(balanceMinor, exponent);
 
   function handleOpen(): void {
     // Reabrir el modal tras un resultado previo arranca limpio.

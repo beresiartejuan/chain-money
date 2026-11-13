@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { db } from "@/db";
 import { currencyExponent } from "@/lib/currency";
-import { formatFromMinorUnits } from "@/lib/money";
+import { formatSignedMinorUnits } from "@/lib/money";
 import { getCurrentUser } from "@/server/auth/session";
 import { listBoxes, MAX_BOXES_PER_USER } from "@/server/boxes/service";
 import {
@@ -33,7 +33,11 @@ function toView(
     boxId: box.id,
     name: box.name,
     currency: box.currency,
-    balance: formatFromMinorUnits(balanceMinor, currencyExponent(box.currency)),
+    // Con signo: un balance negativo (descubierto habilitado) no rompe la page.
+    balance: formatSignedMinorUnits(
+      balanceMinor,
+      currencyExponent(box.currency),
+    ),
     canRename,
   };
 }

@@ -72,3 +72,25 @@ export function formatFromMinorUnits(minor: number, exponent: number): string {
   const cut = s.length - exponent;
   return `${s.slice(0, cut)}.${s.slice(cut)}`;
 }
+
+/**
+ * Como `formatFromMinorUnits`, pero acepta enteros negativos: los antepone
+ * con `-` (ej. -1234 → "-12.34"). Para renderizar balances, que pueden ser
+ * negativos si el producto habilita el descubierto
+ * (`ALLOW_NEGATIVE_BALANCE`) y no deben romper la página. Los montos de una
+ * transacción siguen siendo no negativos: ahí se usa `formatFromMinorUnits`.
+ *
+ * @throws Error si `minor` no es un entero o `exponent` es inválido.
+ */
+export function formatSignedMinorUnits(
+  minor: number,
+  exponent: number,
+): string {
+  if (!Number.isInteger(minor)) {
+    throw new Error(`Minor units must be an integer, got: ${minor}`);
+  }
+  if (minor < 0) {
+    return `-${formatFromMinorUnits(Math.abs(minor), exponent)}`;
+  }
+  return formatFromMinorUnits(minor, exponent);
+}

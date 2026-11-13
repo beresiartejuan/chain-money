@@ -26,7 +26,7 @@ export function BoxCard({
   boxId: string;
   name: string;
   currency: string;
-  /** Balance ya formateado (`formatFromMinorUnits` en la page). */
+  /** Balance ya formateado (`formatSignedMinorUnits` en la page). */
   balance: string;
   /** Badge "Compartida" para las no propias. */
   shared: boolean;
