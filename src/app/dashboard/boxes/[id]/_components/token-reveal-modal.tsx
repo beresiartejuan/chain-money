@@ -9,10 +9,11 @@ import { PrimaryButton, SmallButton } from "@/app/dashboard/_components/ui";
  * T076).
  *
  * - El token crudo llega por prop desde el estado local del panel y SOLO
- *   vive ahí: al cerrar (botón "Ya lo guardé", Escape o click fuera del
- *   Modal compartido) el panel lo descarta. Nunca toca localStorage ni
+ *   vive ahí: al cerrar el panel lo descarta. Nunca toca localStorage ni
  *   estado global; en DB queda solo el hash, así que perderlo implica
- *   crear un token nuevo.
+ *   crear un token nuevo. Por eso el Modal es `dismissible={false}`: solo
+ *   el botón explícito "Ya lo guardé" lo cierra (Escape o un click fuera
+ *   accidental no lo pierden).
  * - "Copiar" usa la Clipboard API con feedback "Copiado" durante 2s (el
  *   timer se re-arma en cada copia y se limpia al desmontar). Si el
  *   portapapeles falla, el botón vuelve a "Copiar": el token sigue
@@ -54,7 +55,7 @@ export function TokenRevealModal({
   }
 
   return (
-    <Modal onClose={onClose} title="Token creado">
+    <Modal dismissible={false} onClose={onClose} title="Token creado">
       <p className="text-sm text-muted">
         Compartilo con la persona que quieras invitar a la alcancía; lo canjea
         desde la pantalla de canje.

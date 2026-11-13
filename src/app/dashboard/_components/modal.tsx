@@ -9,15 +9,23 @@ import { useEffect, useRef } from "react";
  * panel, cierre con Escape y con click fuera del panel (ambos vía listener
  * en `document`, sin handlers de interacción en elementos estáticos). El
  * contenido (form) lo pasa el caller via `children`.
+ *
+ * `dismissible={false}` desactiva Escape, click fuera y el botón de cerrar:
+ * para contenido que se muestra una sola vez (token crudo), donde un cierre
+ * accidental lo pierde para siempre; el caller ofrece su propio botón
+ * explícito. Al desmontar, el foco vuelve al elemento que lo tenía antes de
+ * abrir (p. ej. el botón que abrió el modal).
  */
 export function Modal({
   title,
   onClose,
   children,
+  dismissible = true,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  dismissible?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   // Ref del handler para que el listener siempre cierre sobre la última
@@ -26,10 +34,20 @@ export function Modal({
   onCloseRef.current = onClose;
 
   useEffect(() => {
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     panelRef.current?.focus();
+    return () => {
+      previouslyFocused?.focus();
+    };
   }, []);
 
   useEffect(() => {
+    if (!dismissible) {
+      return;
+    }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         onCloseRef.current();
@@ -51,7 +69,7 @@ export function Modal({
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("mousedown", onPointerDown);
     };
-  }, []);
+  }, [dismissible]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/70 p-4 backdrop-blur-sm">
@@ -65,23 +83,25 @@ export function Modal({
       >
         <div className="flex items-start justify-between gap-2">
           <h2 className="text-lg font-semibold text-fg">{title}</h2>
-          <button
-            aria-label="Cerrar"
-            className="-me-1 -mt-1 rounded-md p-1 text-muted transition-colors hover:bg-elevated hover:text-fg"
-            onClick={onClose}
-            type="button"
-          >
-            <svg
-              aria-hidden="true"
-              className="size-5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              viewBox="0 0 24 24"
+          {dismissible && (
+            <button
+              aria-label="Cerrar"
+              className="-me-1 -mt-1 rounded-md p-1 text-muted transition-colors hover:bg-elevated hover:text-fg"
+              onClick={onClose}
+              type="button"
             >
-              <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
-            </svg>
-          </button>
+              <svg
+                aria-hidden="true"
+                className="size-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                viewBox="0 0 24 24"
+              >
+                <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
         </div>
         {children}
       </div>

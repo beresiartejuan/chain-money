@@ -306,12 +306,20 @@ export default function Landing() {
               Compartir
             </a>
           </nav>
-          <a
-            href="/register"
-            className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-black transition-shadow hover:shadow-[0_0_24px_rgba(46,225,155,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            Empezar
-          </a>
+          <div className="flex items-center gap-4">
+            <a
+              href="/login"
+              className="text-sm font-medium text-muted transition-colors hover:text-accent"
+            >
+              Iniciar sesión
+            </a>
+            <a
+              href="/register"
+              className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-black transition-shadow hover:shadow-[0_0_24px_rgba(46,225,155,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Empezar
+            </a>
+          </div>
         </div>
       </header>
 
