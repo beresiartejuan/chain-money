@@ -34,8 +34,10 @@ import {
  *   devolvió antes en `nextCursor`. Para reanudar una página: desempata
  *   por id las txs con el mismo `createdAt` (sin gaps ni duplicados, T063).
  *
- * Si llega más de uno: `cursor` > `sinceTransactionId` > `sinceDate`
- * (reanudación exacta > ancla por id > fecha-sola); se ignora el resto.
+ * Si llega más de uno: `sinceTransactionId` > `cursor` > `sinceDate`
+ * (ancla por id > reanudación exacta por cursor > fecha-sola); se ignora
+ * el resto. Es la precedencia de `resolveSince` en
+ * `src/server/transactions/sync.ts`.
  *
  * ## Respuesta
  *

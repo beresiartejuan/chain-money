@@ -147,8 +147,11 @@ export const boxAccess = sqliteTable(
  * Transacciones de una alcancía: historial inmutable y completo. Sin
  * `updatedAt`/`deletedAt` (no aplican) y sin `ON DELETE CASCADE` en
  * `boxId`: borrar una alcancía no borra su historial (FK restrictiva).
- * `amountMinor` es el monto entero en unidades menores de la moneda;
- * en `reset` vale 0. `counterparty` es opcional y `note` es texto plano.
+ * `amountMinor` es el monto entero en unidades menores de la moneda; en
+ * `reset` vale `-(balance previo)` (negativo si había saldo, positivo si el
+ * balance era negativo), de modo que el SUM del balance (deposit/reset suman
+ * +amountMinor, withdraw resta) lleva a 0. `counterparty` es opcional y
+ * `note` es texto plano.
  */
 export const transactions = sqliteTable(
   "transactions",

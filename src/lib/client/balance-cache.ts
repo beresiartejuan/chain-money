@@ -44,8 +44,10 @@ export function emptyBalanceState(): BalanceState {
  * - `reset` fuerza `balanceMinor = 0`, sin importar el historial previo de
  *   la caché. Decisión de diseño: el reset normaliza el balance a 0 porque
  *   la caché puede ser incompleta (empezó a sincronizar después del último
- *   reset), así que recalcular desde el delta no es confiable. El
- *   `amountMinor` del reset es siempre 0 y queda en la tx solo para el
+ *   reset), así que recalcular desde el delta no es confiable. En el
+ *   server el `amountMinor` del reset es `-(balance previo)` (el SUM del
+ *   historial completo lleva a 0), pero acá se ignora: el cliente no
+ *   necesita ese valor para normalizar a 0 y solo queda en la tx para el
  *   historial.
  * - `transactionCount` crece en `txs.length` y `updatedAt` toma el timestamp
  *   de la última transacción aplicada (el anterior si el delta es vacío).

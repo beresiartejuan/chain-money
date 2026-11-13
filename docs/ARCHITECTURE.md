@@ -26,7 +26,7 @@ chain-money
 │   │   │   │       ├── _components/  # confirm-dialog, reset-box, token-panel,
 │   │   │   │       │                 # token-reveal-modal, transaction-form,
 │   │   │   │       │                 # transaction-history
-│   │   │   │       ├── _lib/         # history (transformación del historial)
+│   │   │   │       ├── _lib/         # history (tipo HistoryTransaction)
 │   │   │   │       └── page.tsx
 │   │   │   └── page.tsx            # Lista de alcancías
 │   │   ├── redeem/                 # /redeem (page + redeem-form, canje de token)
@@ -52,14 +52,16 @@ chain-money
 │   │       ├── balance-cache.ts    # Cálculo puro de balance + applyTransactions
 │   │       └── sync.ts             # syncBox: delta incremental + storage
 │   ├── server/                     # Backend de dominio (solo servidor)
-│   │   ├── errors.ts               # AppError + códigos estables para la UI
+│   │   ├── errors.ts               # AppError + códigos estables + toFieldErrors
+│   │   ├── busy-retry.ts           # withBusyRetry (reintentos ante SQLITE_BUSY)
 │   │   ├── rate-limit.ts           # checkRateLimit (contador en memoria)
 │   │   ├── rate-limits.ts          # Tabla RATE_LIMITS (única fuente, T083)
 │   │   ├── auth/                   # service, session, cookies, recovery,
 │   │   │                           # encryption-key + actions (Server Actions)
 │   │   ├── boxes/                  # service + actions (createBox, listBoxes…)
 │   │   ├── tokens/                 # service + actions (create/redeem/revoke…)
-│   │   ├── transactions/           # service, sync, config + actions
+│   │   ├── transactions/           # service, sync (ASC), history (DESC),
+│   │   │                           # config + actions
 │   │   └── permissions/            # access (resolución efectiva) + assert (gate)
 │   └── proxy.ts                    # Proxy de rutas (ex middleware, Next.js 16)
 ├── public/                         # Assets estáticos
@@ -106,9 +108,12 @@ La autorización vive en `src/server/permissions/` y es **un solo lugar**:
   owner ⇒ permisos completos; guest ⇒ permisos de la fila `box_access`.
   Incluye las partes puras (catálogo de permisos, unión de conjuntos,
   parseo/serialización tolerante del JSON de `permissions`).
-- `assert.ts` — el gate único `assertPermission` / `requireBoxAccess`:
-  lanza `NotFoundError` (404 oculto) o `PermissionError` según corresponda.
-  Todas las acciones de dominio (boxes, tokens, transactions) pasan por acá.
+- `assert.ts` — los gates únicos `assertPermission` / `requireBoxAccess` /
+  `requireBoxOwner`: lanzan `NotFoundError` (404 oculto) o
+  `PermissionError` según corresponda. `requireBoxOwner` es el gate de las
+  operaciones solo-owner (renombrar, crear/listar/expirar/borrar tokens):
+  box inexistente o extraño → 404; guest con `box_access` → 403. Todas las
+  acciones de dominio (boxes, tokens, transactions) pasan por acá.
 
 ## Flujos de datos
 
@@ -137,8 +142,18 @@ Detalles clave:
 - **Regla `insufficient_funds`**: un `withdraw` mayor al balance se
   rechaza; la bandera vive en `src/server/transactions/config.ts` y el
   chequeo corre dentro de la transacción de DB (sin carreras).
-- **Reset**: es una transacción de tipo `reset` con `amountMinor = 0`; el
+- **Reset**: es una transacción de tipo `reset` con
+  `amountMinor = -(balance previo)` (así el `SUM` del balance da 0); el
   balance queda en 0 pero el historial permanece intacto.
+- **Reintentos ante `SQLITE_BUSY`**: el driver libSQL abre cada
+  transacción con busy timeout 0, así que las escrituras con
+  `db.transaction` (crear alcancía, withdraw, reset, canje de token,
+  recovery) pasan por `withBusyRetry` (`src/server/busy-retry.ts`: 3
+  intentos con backoff corto, solo ante `SQLITE_BUSY`; los errores de
+  dominio nunca se reintentan).
+- **Registro concurrente**: si dos registros con el mismo email pasan el
+  chequeo previo, la violación de UNIQUE del insert se mapea a
+  `email_taken` (nunca un 500).
 
 ### 2. Lectura incremental: Route Handler con cursor
 
@@ -176,6 +191,38 @@ syncBox (src/lib/client/sync.ts, corre en el navegador)
 Ambos módulos son puros y testeados sin navegador: el storage y el
 `fetchPage` son inyectados por quien integra (T080 conecta los adapters
 reales sobre `localStorage`).
+
+### 4. Historial de la UI (más nueva primero)
+
+El historial de la vista detalle **no** usa el endpoint de sync (ASC,
+pensado para el delta incremental): tiene su propio service DESC, así el
+movimiento recién registrado aparece arriba tras el `router.refresh()`.
+
+```text
+page.tsx (RSC, /dashboard/boxes/[id])
+  → getTransactionHistoryPage(db, userId, boxId)   [src/server/transactions/history.ts]
+      · gate: requireBoxAccess + view:transactions (404 oculto / 403)
+      · DESC por (createdAt, id), cursor `before` exclusivo, limit + 1
+        (mismo índice transactions_box_created_at_id_idx, en reversa)
+      · página de TRANSACTION_HISTORY_PAGE_SIZE (20), decidida en el server
+  → resolveAuthorNames(db, ids, currentUserId)  (una query; el usuario actual = "Vos")
+  → <TransactionHistory initialTransactions initialNextCursor authorNames>
+"Cargar anteriores" (cliente)
+  → loadTransactionHistoryAction(boxId, nextCursor)   [Server Action, capa delgada]
+      · requireCurrentUser, parseCursor (inválido → validation), service,
+        resolveAuthorNames → { ok, transactions, nextCursor, hasMore, authorNames }
+  → el componente agrega al final, dedupea por id y mezcla authorNames
+```
+
+- Tras un `router.refresh()` el componente se re-alinea con la primera
+  página; un "Cargar anteriores" en vuelo con el cursor viejo se descarta
+  (contador `epoch`), para no dejar huecos.
+- La page memoiza `getBox` por request con `cache()` de React (lo comparten
+  `generateMetadata` y la page), igual que `getCurrentUser`.
+- Los **balances** se muestran con `formatSignedMinorUnits`
+  (`src/lib/money.ts`): pueden ser negativos si se habilita
+  `ALLOW_NEGATIVE_BALANCE`. Los montos de cada transacción siguen con
+  `formatFromMinorUnits` (siempre ≥ 0).
 
 ## Backend
 

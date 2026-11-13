@@ -49,7 +49,7 @@ Ver [`DATABASE.md`](./DATABASE.md) para variables, migraciones custom y triggers
 
 - Framework: **Vitest** (`vitest.config.mts`: alias `@` → `src/`, entorno
   `node`, cobertura V8 con umbrales).
-- Suite actual: **535 tests en 55 archivos**, todos unitarios/de integración:
+- Suite actual: **599 tests en 62 archivos**, todos unitarios/de integración:
   - `src/lib/**/__tests__/`: módulos puros (money, currency, cursor, ids,
     crypto, recovery, env, validación, caché de balance, sync).
   - `src/server/**/__tests__/`: services contra **DB real** (`file:`
@@ -80,7 +80,7 @@ Ver [`DATABASE.md`](./DATABASE.md) para variables, migraciones custom y triggers
   - `src/server/auth/session.ts`: glue de cookies con `next/headers` —
     `cookies()` lanza fuera del scope de un request (verificado); cada
     función delega en `resolveSessionUser`/`createSessionRow` (≥ 93%).
-- Cobertura actual: **97.8% líneas / 94.9% ramas / 100% funciones**. Los
+- Cobertura actual: **98.2% líneas / 95.3% ramas / 100% funciones**. Los
   reintentos ante `SQLITE_BUSY` y las carreras de canje de tokens se cubren
   simulando la contención con Proxies sobre la DB real (ver
   `busy-retry.test.ts` y `redeem-races.test.ts`), no con sleeps ni flujos
@@ -114,7 +114,11 @@ temporal (`file:`), así que CI corre sin DB remota ni secretos.
   delgada. Resuelve la sesión (`requireCurrentUser`), valida con zod si
   corresponde, llama al service y **mapea los errores de dominio** a
   resultados con códigos estables (`AppError.code`) que la UI interpreta.
-- Errores de dominio en `src/server/errors.ts`: la UI compara **códigos**,
+- Toda escritura con `db.transaction` va envuelta en `withBusyRetry`
+  (`src/server/busy-retry.ts`): el driver libSQL abre las transacciones con
+  busy timeout 0 y una escritura concurrente fallaría al instante.
+- Errores de dominio en `src/server/errors.ts` (junto con `toFieldErrors`,
+  zod → `fieldErrors` por campo): la UI compara **códigos**,
   nunca mensajes.
 
 ### Permisos centralizados
@@ -124,8 +128,9 @@ Toda autorización pasa por `src/server/permissions/`:
 - `access.ts`: `resolveEffectiveAccess` — único lugar que responde qué puede
   hacer un usuario sobre una alcancía (owner ⇒ todo; guest ⇒ permisos de su
   fila `box_access`).
-- `assert.ts`: gates `assertPermission` / `requireBoxAccess` que lanzan los
-  errores de dominio (`PermissionError`, `NotFoundError` con 404 oculto).
+- `assert.ts`: gates `assertPermission` / `requireBoxAccess` /
+  `requireBoxOwner` (operaciones solo-owner) que lanzan los errores de
+  dominio (`PermissionError`, `NotFoundError` con 404 oculto).
 
 No resolver permisos ad-hoc dentro de un service: agregar el caso al
 módulo de permisos.
