@@ -34,16 +34,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # `LayoutProps` y otros tipos helper vienen de los .d.ts generados por
-      # Next (`.next/types`); tsc necesita generarlos antes de chequear.
-      - name: Generate Next.js types
-        run: npx next typegen
-
       - name: Lint (Biome)
         run: pnpm lint
 
+      # `pnpm typecheck` = `next typegen && tsc --noEmit`: `LayoutProps` y
+      # otros tipos helper vienen de los .d.ts generados por Next
+      # (`.next/types`), así que tsc necesita generarlos antes de chequear.
       - name: Type-check (tsc)
-        run: npx tsc --noEmit
+        run: pnpm typecheck
 
       - name: Build (Next.js)
         run: pnpm build

@@ -107,7 +107,7 @@ Las tareas son **casi atómicas**: pequeñas, acotadas y verificables de forma a
 | [T077](./T077-token-reveal-ui.md) | Reveal de token crudo una vez + copiar | 8 · UI producto | ✅ | T076 |
 | [T078](./T078-redeem-page-ui.md) | Página `/redeem` (canje) | 8 · UI producto | ✅ | T050 |
 | [T079](./T079-permission-ui.md) | UI refleja permisos (ocultar/deshabilitar) | 8 · UI producto | ⬜ | T072, T046 |
-| [T080](./T080-cache-integration-ui.md) | Integrar caché incremental en la vista de alcancía | 9 · Cierre | ⬜ | T067, T072 |
+| [T080](./T080-cache-integration-ui.md) | Integrar caché incremental en la vista de alcancía | 9 · Cierre | ✅ | T067, T072 |
 | [T081](./T081-no-mutation-audit.md) | Verificación: sin UPDATE/DELETE de transacciones en src/ | 9 · Cierre | ✅ | T055 |
 | [T082](./T082-immutability-audit-test.md) | Test de auditoría anti-edición/borrado | 9 · Cierre | ✅ | T081, T003 |
 | [T083](./T083-rate-limits-consolidated.md) | Rate limits consolidados (login/recovery/redeem) | 9 · Cierre | ✅ | T030, T036 |

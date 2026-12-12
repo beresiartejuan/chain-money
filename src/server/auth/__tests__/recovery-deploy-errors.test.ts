@@ -39,8 +39,8 @@ describe("forma de la encryption key en el service de recovery", () => {
       { email: EMAIL, password: "password-seguro-123", name: "Deploy" },
       key,
     );
-    resetRateLimit(`recover:${EMAIL}`);
-    resetRateLimit(`reveal:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
+    await resetRateLimit(db, `reveal:${EMAIL}`);
   });
 
   it("registerUser con key malformada → AeadError (testeado en service.test.ts)", () => {

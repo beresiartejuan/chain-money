@@ -104,7 +104,8 @@ export async function revealRecoveryPhrase(
   now: number = Date.now(),
 ): Promise<RevealRecoveryPhraseResult> {
   // Rate limit primero: el contador corre aunque después falle el lookup.
-  const limit = checkRateLimit(
+  const limit = await checkRateLimit(
+    db,
     rateLimitKey("reveal", userId),
     REVEAL_LIMIT,
     REVEAL_WINDOW_MS,
@@ -133,7 +134,7 @@ export async function revealRecoveryPhrase(
   }
 
   // Auditoría: timestamp + userId. La frase jamás entra a este log.
-  console.log(
+  console.info(
     `[audit] recovery-phrase revealed at=${new Date(now).toISOString()} userId=${userId}`,
   );
 
@@ -186,7 +187,8 @@ export async function recoverAccount(
   const data: RecoverInput = parsed.data;
 
   // 2. Rate limit por email (T036): frena la fuerza bruta de frases.
-  const limit = checkRateLimit(
+  const limit = await checkRateLimit(
+    db,
     rateLimitKey("recover", data.email),
     RECOVER_LIMIT,
     RECOVER_WINDOW_MS,
@@ -195,7 +197,7 @@ export async function recoverAccount(
     throw new RateLimitError(limit.retryAfterMs);
   }
 
-  // 3. Lookup por email (case-sensitive, igual que login).
+  // 3. Lookup por email (email ya normalizado a minúsculas por `recoverSchema`, igual que login).
   const found = await db
     .select()
     .from(users)

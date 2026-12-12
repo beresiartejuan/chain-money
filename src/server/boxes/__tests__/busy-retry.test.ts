@@ -48,7 +48,9 @@ describe("createBox — retry ante SQLITE_BUSY (T041/T042)", () => {
       })
       .returning();
     const user = inserted[0];
-    if (!user) throw new Error("Failed to insert seed user");
+    if (!user) {
+      throw new Error("Failed to insert seed user");
+    }
     return { id: user.id };
   }
 

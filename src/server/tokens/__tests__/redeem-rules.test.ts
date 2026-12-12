@@ -336,7 +336,7 @@ const cases: RedeemCase[] = [
         status: "active",
       });
       const key = redeemRateLimitKey(guest.id);
-      resetRateLimit(key); // ventana limpia para este caso
+      await resetRateLimit(db, key); // ventana limpia para este caso
       // Las primeras REDEEM_RATE_LIMIT llamadas agotan el cupo (fallan por
       // formato, pero cuentan): la llamada del caso es la número 11.
       for (let i = 0; i < REDEEM_RATE_LIMIT; i += 1) {
@@ -366,11 +366,11 @@ describe("redeemToken — matriz de reglas de canje (T054)", () => {
     await migrateOnce();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     // El cupo no se arrastra entre casos (cada caso usa un userId nuevo con
     // key propia, pero el reset explícito deja la garantía en evidencia).
     if (currentRateLimitKey !== null) {
-      resetRateLimit(currentRateLimitKey);
+      await resetRateLimit(db, currentRateLimitKey);
       currentRateLimitKey = null;
     }
   });

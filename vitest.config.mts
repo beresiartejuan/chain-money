@@ -9,6 +9,11 @@ const config = defineConfig({
   },
   test: {
     environment: "node",
+    // Los tests de services corren contra SQLite real (`file:` + fsync) y
+    // varios hashean con scrypt: con todos los workers en paralelo, una
+    // suite que hace decenas de inserts puede pasar los 5s del default sin
+    // estar colgada. 15s evita el falso negativo sin esconder cuelgues.
+    testTimeout: 15_000,
     include: ["src/**/*.{test,spec}.?(c|m)[jt]s?(x)"],
     exclude: [
       "**/node_modules/**",

@@ -9,9 +9,10 @@ import {
 } from "@/db/schema";
 import { NotFoundError, PermissionError } from "@/server/errors";
 import {
-  type EffectiveAccess,
+  combinePermissions,
   hasPermission,
   OWNER_PERMISSIONS,
+  parsePermissionsJson,
   resolveEffectiveAccess,
 } from "@/server/permissions/access";
 
@@ -25,27 +26,6 @@ import {
 
 /** Tipo de db esperado por el service: lo que produce `drizzle()` libsql. */
 type Db = LibSQLDatabase;
-
-/**
- * Helpers puros para la UI: dado un `EffectiveAccess` (de
- * `resolveEffectiveAccess`), responden si se puede mostrar cada acción. El
- * owner pasa siempre sin mirar `permissions`.
- */
-
-/** ¿Puede listar el historial de transacciones? (page de la alcancía). */
-export function canView(access: EffectiveAccess): boolean {
-  return hasPermission(access, "view:transactions");
-}
-
-/** ¿Puede registrar depósitos/retiros? (form de la alcancía). */
-export function canCreate(access: EffectiveAccess): boolean {
-  return hasPermission(access, "create:transactions");
-}
-
-/** ¿Puede resetear el saldo a 0? (acción destructiva). */
-export function canReset(access: EffectiveAccess): boolean {
-  return hasPermission(access, "reset:box");
-}
 
 /**
  * Verifica que `userId` tenga `permission` sobre `boxId`, lanzando el error
@@ -76,11 +56,13 @@ export async function assertPermission(
 }
 
 /**
- * Resuelve la alcancía exigiendo acceso a `userId` (owner o guest con
- * cualquier permiso). Devuelve la fila completa + el acceso efectivo, para
- * páginas tipo `getBox`. Lanza `NotFoundError` si la alcancía no existe o
- * si `userId` no tiene ningún acceso (owner ni `box_access`): un guest con
- * `box_access` pasa aunque su set de permisos esté vacío.
+ * Resuelve la alcancía exigiendo acceso a `userId` (owner o guest con al
+ * menos UN permiso). Devuelve la fila completa + el acceso efectivo, para
+ * páginas tipo `getBox`. Lanza `NotFoundError` (mismo mensaje) si la
+ * alcancía no existe o si `userId` no tiene ningún permiso efectivo: un
+ * extraño y un guest con set vacío/corrupto son indistinguibles (404 oculto,
+ * menor privilegio: 0 permisos no concede ni visibilidad). Contraste con
+ * `requireBoxOwner`, que sí trata al guest con fila como conocido (403).
  */
 export async function requireBoxAccess(
   db: Db,
@@ -104,12 +86,18 @@ export async function requireBoxAccess(
   if (isOwner) {
     permissions = [...OWNER_PERMISSIONS];
   } else {
-    const access = await resolveEffectiveAccess(db, userId, boxId);
-    if (access.permissions.length === 0) {
-      // Extraño: sin filas de access, se trata como inexistente (404).
+    // Una sola consulta extra (la fila de la box ya está leída arriba).
+    const rows = await db
+      .select({ permissions: boxAccess.permissions })
+      .from(boxAccess)
+      .where(and(eq(boxAccess.boxId, boxId), eq(boxAccess.userId, userId)));
+    permissions = combinePermissions(
+      rows.map((row) => parsePermissionsJson(row.permissions)),
+    );
+    if (permissions.length === 0) {
+      // Extraño o guest sin permisos: se trata como inexistente (404).
       throw new NotFoundError("La alcancía no existe.");
     }
-    permissions = access.permissions;
   }
 
   return { box, isOwner, permissions };

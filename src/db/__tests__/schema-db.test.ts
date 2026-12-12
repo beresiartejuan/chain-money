@@ -132,6 +132,21 @@ describe("schema-db: migraciones en DB real", () => {
     expectUniqueViolation(error, "duplicate email");
   });
 
+  it("rejects an email that differs only by case (lower(email) unique index)", async () => {
+    const variant = {
+      ...testUser,
+      id: "case-variant-id",
+      email: testUser.email.toUpperCase(),
+    };
+    let error: unknown;
+    try {
+      await db.insert(users).values(variant);
+    } catch (e) {
+      error = e;
+    }
+    expectUniqueViolation(error, "case-variant email");
+  });
+
   it("rejects a duplicated box token hash", async () => {
     let error: unknown;
     try {

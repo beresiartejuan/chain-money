@@ -75,7 +75,7 @@ describe("redeemToken — retry ante SQLITE_BUSY", () => {
       passwordHash: "scrypt$16384$8$1$seedSalt$seedHash",
       name: "Guest",
     });
-    resetRateLimit(`redeem:${id}`);
+    await resetRateLimit(db, `redeem:${id}`);
     return { id };
   }
 

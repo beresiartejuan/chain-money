@@ -63,11 +63,3 @@ export function parseRecoveryPhrase(input: string): string[] | null {
 
   return words;
 }
-
-/**
- * Conveniencia: indica si `input` es una frase de recuperación válida.
- * Nunca lanza.
- */
-export function validateRecoveryPhrase(input: string): boolean {
-  return parseRecoveryPhrase(input) !== null;
-}

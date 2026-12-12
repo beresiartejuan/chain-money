@@ -1,5 +1,5 @@
 import "server-only";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import {
   type NewTransaction,
@@ -8,9 +8,11 @@ import {
 } from "@/db/schema";
 import { currencyExponent } from "@/lib/currency";
 import { newId } from "@/lib/ids";
+import { MAX_BOX_BALANCE } from "@/lib/money";
 import { transactionSchema } from "@/lib/validation/transaction";
 import { withBusyRetry } from "@/server/busy-retry";
 import {
+  BalanceLimitExceededError,
   InsufficientFundsError,
   PermissionError,
   toFieldErrors,
@@ -18,6 +20,7 @@ import {
 } from "@/server/errors";
 import { hasPermission } from "@/server/permissions/access";
 import { requireBoxAccess } from "@/server/permissions/assert";
+import { balanceSql } from "@/server/transactions/balance";
 import { ALLOW_NEGATIVE_BALANCE } from "@/server/transactions/config";
 
 /**
@@ -75,24 +78,14 @@ export type ResetBoxResult = {
 type Executor = Pick<Db, "select" | "insert">;
 
 /**
- * Expresión SQL del balance de una alcancía (T058/T059): `deposit` suma
- * +amountMinor, `withdraw` suma -amountMinor y `reset` suma su
- * `amountMinor` (que por construcción es -(balance previo) y lleva a 0).
- * `COALESCE` devuelve 0 para una alcancía sin transacciones. Se calcula,
- * nunca se almacena (PRODUCT.md, invariante 9).
- */
-function balanceExpression() {
-  return sql<number>`COALESCE(SUM(CASE WHEN ${transactions.type} = 'withdraw' THEN -${transactions.amountMinor} ELSE ${transactions.amountMinor} END), 0)`;
-}
-
-/**
- * Balance actual de la alcancía `boxId` sumando todo su historial. Se pasa
- * el executor como parámetro para poder correr DENTRO de la transacción
- * (`tx`) cuando el caller lo necesita bajo lock.
+ * Balance actual de la alcancía `boxId` sumando todo su historial (fórmula
+ * única en `balanceSql`, T058/T059). Se pasa el executor como parámetro
+ * para poder correr DENTRO de la transacción (`tx`) cuando el caller lo
+ * necesita bajo lock.
  */
 async function boxBalance(executor: Executor, boxId: string): Promise<number> {
   const rows = await executor
-    .select({ balance: balanceExpression() })
+    .select({ balance: balanceSql() })
     .from(transactions)
     .where(eq(transactions.boxId, boxId));
   const row = rows[0];
@@ -147,12 +140,37 @@ async function insertWithdrawWithinBalance(
 }
 
 /**
+ * Deposit con el tope de saldo (`MAX_BOX_BALANCE`), dentro de transacción
+ * `BEGIN IMMEDIATE` igual que el withdraw: el lock de escritura se toma antes
+ * del SELECT, así dos depósitos simultáneos no pueden leer el mismo saldo y
+ * pasar juntos el tope.
+ *
+ * La comparación es `balance > MAX - amount` (y no `balance + amount > MAX`)
+ * para que sea exacta: ambos operandos son enteros seguros, así que la resta
+ * `MAX - amount` no pierde precisión, y la suma nunca se calcula.
+ */
+async function insertDepositWithinBalanceLimit(
+  db: Db,
+  values: NewTransaction,
+): Promise<Transaction> {
+  return db.transaction(async (tx): Promise<Transaction> => {
+    const balance = await boxBalance(tx, values.boxId);
+    if (balance > MAX_BOX_BALANCE - values.amountMinor) {
+      // Igual que el withdraw: respuesta de dominio antes de insertar.
+      throw new BalanceLimitExceededError();
+    }
+    return insertTransactionRow(tx, values);
+  });
+}
+
+/**
  * Crea una transacción (deposit/withdraw) en la alcancía `boxId` a nombre
  * de `userId`:
  *
  * 1. Gate de acceso (`requireBoxAccess`): extraño sin relación o box
  *    inexistente → `NotFoundError`; la existencia de la box no se filtra a
- *    extraños. Un guest conocido pasa aunque su set de permisos esté vacío.
+ *    extraños. Un guest con set de permisos vacío/corrupto se trata igual
+ *    que un extraño (404): 0 permisos no concede acceso.
  * 2. Permiso (`hasPermission(create:transactions)`): el owner tiene todos
  *    los permisos; un guest necesita el permiso explícito en su
  *    `box_access` → si no, `PermissionError`.
@@ -171,12 +189,18 @@ async function insertWithdrawWithinBalance(
  *    Ante `SQLITE_BUSY` (lock tomado por otra transacción, ver
  *    `withBusyRetry`) reintenta con backoff corto; `InsufficientFundsError`
  *    es una respuesta de dominio y nunca se reintenta.
- *    Los deposits no consultan balance: siempre se permiten.
+ * 6. Tope de saldo (`MAX_BOX_BALANCE`, `src/lib/money.ts`): un `deposit`
+ *    corre DENTRO de una transacción `BEGIN IMMEDIATE` que calcula el balance
+ *    y lanza `BalanceLimitExceededError` si `balance + amount` superaría el
+ *    tope, antes de insertar. Así ninguna alcancía puede acumular un saldo
+ *    que no sea un entero seguro en JS. Mismo manejo de `SQLITE_BUSY` que el
+ *    withdraw. Un deposit que llega justo al tope sí se acepta.
  *
  * @throws NotFoundError si la box no existe o `userId` no tiene relación.
  * @throws PermissionError si no tiene `create:transactions`.
  * @throws ValidationError si el input no pasa el schema (por campo).
  * @throws InsufficientFundsError si es withdraw y excede el balance.
+ * @throws BalanceLimitExceededError si es deposit y superaría `MAX_BOX_BALANCE`.
  */
 export async function createTransaction(
   db: Db,
@@ -212,7 +236,13 @@ export async function createTransaction(
     return withBusyRetry(() => insertWithdrawWithinBalance(db, values));
   }
 
-  // Deposit (o withdraw con ALLOW_NEGATIVE_BALANCE = true): insert directo,
+  if (type === "deposit") {
+    // Tope de saldo (MAX_BOX_BALANCE): el chequeo corre bajo lock, igual que
+    // el withdraw, para que dos depósitos simultáneos no pasen juntos.
+    return withBusyRetry(() => insertDepositWithinBalanceLimit(db, values));
+  }
+
+  // Withdraw con ALLOW_NEGATIVE_BALANCE = true: insert directo,
   // atómico por sí solo, sin lock extendido.
   return insertTransactionRow(db, values);
 }
@@ -251,7 +281,7 @@ async function resetBoxWithinTransaction(
  * Resetea el balance de la alcancía `boxId` a 0 (T059):
  *
  * 1. Gate de acceso (`requireBoxAccess`): extraño sin relación o box
- *    inexistente → `NotFoundError`; un guest conocido pasa.
+ *    inexistente → `NotFoundError`; un guest sin permisos cuenta como extraño.
  * 2. Permiso (`hasPermission(reset:box)`): el owner pasa siempre; un guest
  *    necesita `reset:box` explícito en su `box_access` → si no,
  *    `PermissionError`.

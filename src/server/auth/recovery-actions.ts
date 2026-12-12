@@ -2,25 +2,24 @@
 
 import { db } from "@/db";
 import { env } from "@/lib/env";
+import { withCurrentUser } from "@/server/actions-helpers";
 import { decodeEncryptionKey } from "@/server/auth/encryption-key";
 import {
   recoverAccount as recoverAccountInDb,
   revealRecoveryPhrase as revealRecoveryPhraseInDb,
 } from "@/server/auth/recovery";
-import { requireCurrentUser } from "@/server/auth/session";
 import {
   InvalidCredentialsError,
   NoRecoveryPhraseError,
   RateLimitError,
   RecoveryPhraseUnreadableError,
-  UnauthorizedError,
   ValidationError,
 } from "@/server/errors";
 
 /**
  * Server actions de recuperación (T034/T035/T036), capa delgada sobre
  * `recovery.ts`. Igual que `actions.ts`: validan/autentican lo que depende
- * del request (sesión via `requireCurrentUser`, key via `decodeEncryptionKey`)
+ * del request (sesión via `withCurrentUser`, key via `decodeEncryptionKey`)
  * y delegan la lógica de DB al service puro. Devuelven resultados tipados y
  * serializables; los errores de dominio se convierten en
  * `{ ok: false, error: { code, ... } }` y los inesperados se propagan para
@@ -79,44 +78,37 @@ function requireEncryptionKey(): Buffer {
  * timestamp + userId (la frase nunca se loguea).
  */
 export async function revealRecoveryPhrase(): Promise<RevealRecoveryPhraseActionResult> {
-  let userId: string;
-  try {
-    const user = await requireCurrentUser();
-    userId = user.id;
-  } catch (error) {
-    if (error instanceof UnauthorizedError) {
-      return { ok: false, error: { code: "unauthorized" } };
-    }
-    throw error;
-  }
+  return withCurrentUser(
+    async (userId): Promise<RevealRecoveryPhraseActionResult> => {
+      const encryptionKey = requireEncryptionKey();
 
-  const encryptionKey = requireEncryptionKey();
-
-  try {
-    const { recoveryPhrase } = await revealRecoveryPhraseInDb(
-      db,
-      userId,
-      encryptionKey,
-    );
-    return { ok: true, recoveryPhrase };
-  } catch (error) {
-    if (error instanceof RateLimitError) {
-      return {
-        ok: false,
-        error: {
-          code: "rate_limited",
-          retryAfterMs: error.retryAfterMs,
-        },
-      };
-    }
-    if (error instanceof NoRecoveryPhraseError) {
-      return { ok: false, error: { code: "no_recovery_phrase" } };
-    }
-    if (error instanceof RecoveryPhraseUnreadableError) {
-      return { ok: false, error: { code: "recovery_phrase_unreadable" } };
-    }
-    throw error; // errores inesperados: los redacta Next
-  }
+      try {
+        const { recoveryPhrase } = await revealRecoveryPhraseInDb(
+          db,
+          userId,
+          encryptionKey,
+        );
+        return { ok: true, recoveryPhrase };
+      } catch (error) {
+        if (error instanceof RateLimitError) {
+          return {
+            ok: false,
+            error: {
+              code: "rate_limited",
+              retryAfterMs: error.retryAfterMs,
+            },
+          };
+        }
+        if (error instanceof NoRecoveryPhraseError) {
+          return { ok: false, error: { code: "no_recovery_phrase" } };
+        }
+        if (error instanceof RecoveryPhraseUnreadableError) {
+          return { ok: false, error: { code: "recovery_phrase_unreadable" } };
+        }
+        throw error; // errores inesperados: los redacta Next
+      }
+    },
+  );
 }
 
 /**

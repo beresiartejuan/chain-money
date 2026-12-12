@@ -2,7 +2,7 @@
 
 ## Requisitos
 
-- Node.js compatible con Next.js 16 / React 19.
+- Node.js ≥ 22 (`engines` en `package.json`; CI corre en Node 24, y `@types/node` sigue esa versión).
 - pnpm (`packageManager: pnpm@10.30.3`).
 
 ## Setup inicial
@@ -27,8 +27,11 @@ pnpm exec cp .env.example .env
 | `pnpm dev` | Levanta Next.js en modo desarrollo. |
 | `pnpm build` | Build de producción. |
 | `pnpm start` | Inicia servidor de producción. |
-| `pnpm lint` | Ejecuta Biome check. |
+| `pnpm lint` | Ejecuta Biome check (lint + formato + orden de imports). |
+| `pnpm lint:fix` | Biome check aplicando los fixes seguros. |
 | `pnpm format` | Formatea con Biome. |
+| `pnpm typecheck` | `next typegen && tsc --noEmit` (genera los tipos de rutas de Next antes de chequear). |
+| `pnpm check` | Lint + typecheck + tests: lo mínimo antes de commitear. |
 | `pnpm test` | Corre la suite completa de Vitest (una pasada). |
 | `pnpm test:watch` | Vitest en modo watch (típico durante desarrollo). |
 | `pnpm test:coverage` | Cobertura V8 con umbrales (lines/functions ≥ 80, branches ≥ 70 sobre `src/lib` + `src/server`). Genera `coverage/` en texto, HTML y `json-summary`. |
@@ -49,7 +52,7 @@ Ver [`DATABASE.md`](./DATABASE.md) para variables, migraciones custom y triggers
 
 - Framework: **Vitest** (`vitest.config.mts`: alias `@` → `src/`, entorno
   `node`, cobertura V8 con umbrales).
-- Suite actual: **623 tests en 64 archivos**, todos unitarios/de integración:
+- Suite actual: **636 tests en 65 archivos**, todos unitarios/de integración:
   - `src/lib/**/__tests__/`: módulos puros (money, currency, cursor, ids,
     crypto, recovery, env, validación, caché de balance, sync).
   - `src/server/**/__tests__/`: services contra **DB real** (`file:`
@@ -80,7 +83,7 @@ Ver [`DATABASE.md`](./DATABASE.md) para variables, migraciones custom y triggers
   - `src/server/auth/session.ts`: glue de cookies con `next/headers` —
     `cookies()` lanza fuera del scope de un request (verificado); cada
     función delega en `resolveSessionUser`/`createSessionRow` (≥ 93%).
-- Cobertura actual: **98.2% líneas / 95.3% ramas / 100% funciones**. Los
+- Cobertura actual: **98.2% líneas / 95.6% ramas / 100% funciones**. Los
   reintentos ante `SQLITE_BUSY` y las carreras de canje de tokens se cubren
   simulando la contención con Proxies sobre la DB real (ver
   `busy-retry.test.ts` y `redeem-races.test.ts`), no con sleeps ni flujos
@@ -91,7 +94,7 @@ Ver [`DATABASE.md`](./DATABASE.md) para variables, migraciones custom y triggers
 `.github/workflows/ci.yml` corre en cada push a `main` y en PRs, con dos
 jobs paralelos:
 
-- **quality**: `pnpm lint` + `npx tsc --noEmit` + `pnpm build` (con env de
+- **quality**: `pnpm lint` + `pnpm typecheck` + `pnpm build` (con env de
   CI dummy: `TURSO_DATABASE_URL=file:./ci.db` y una `ENCRYPTION_KEY` dummy,
   nunca secretos reales).
 - **test**: `pnpm test:coverage` — los umbrales de Vitest son el gate; si
@@ -138,8 +141,14 @@ módulo de permisos.
 ### Rate limits
 
 Fuente única en `src/server/rate-limits.ts` (tabla `RATE_LIMITS`, T083) +
-primitiva `checkRateLimit` en `src/server/rate-limit.ts` (contador en
-memoria). Valores vigentes:
+primitiva `checkRateLimit(db, key, limit, windowMs)` (async) en
+`src/server/rate-limit.ts`: contador de ventana fija en la tabla `rate_limits`
+de Turso, compartido entre instancias (upsert atómico; limpieza oportunista
+de ventanas vencidas). Ante un error de DB es **fail-closed** (el error se
+propaga): login/recover/reveal/redeem usan la misma DB enseguida, así que no
+se pierde disponibilidad y fail-open permitiría saltarse el límite
+provocando errores. `SQLITE_BUSY` se reintenta con `withBusyRetry`. En tests
+se limpia con `await resetRateLimit(db, key)`. Valores vigentes:
 
 | Punto | Límite | Ventana | Key |
 |---|---|---|---|
@@ -151,10 +160,27 @@ memoria). Valores vigentes:
 El formato `keyPrefix:identifier` es parte del contrato (los tests
 construyen keys con esos literales): no cambiarlo sin revisar los tests.
 
+### Lint (Biome)
+
+`biome.json` parte de `recommended` y suma reglas más estrictas que el
+código ya cumplía (así quedan fijadas): imports/variables/parámetros sin
+usar, `import type` obligatorio, sin `!` (non-null assertion), sin `any`,
+bloques `{}` siempre, `forEach` → `for…of`, sin ciclos de imports,
+dependencias declaradas en `package.json` y `noFloatingPromises` /
+`noMisusedPromises` (promesas sin `await`). `console.log` está prohibido
+fuera de `scripts/`: usar `console.info` / `console.warn` / `console.error`
+(p. ej. el log de auditoría del reveal usa `console.info`). Las reglas
+`nursery` dependen de la versión exacta de Biome (pineada en
+`package.json`): revisarlas al actualizarla.
+
+Los tests corren con `testTimeout: 15_000` (`vitest.config.mts`): con todos
+los workers en paralelo, las suites que pegan contra SQLite real + scrypt
+pueden pasar el default de 5s sin estar colgadas.
+
 ## Flujo típico
 
 1. Definir o modificar tablas en `src/db/schema.ts`.
 2. Ejecutar `pnpm db:push` para iterar rápido en local, o `pnpm db:generate` + `pnpm db:migrate` para un entorno con control de migraciones.
 3. Implementar la lógica en el service del dominio (db por parámetro, sin `next/headers`) y la Server Action delgada encima.
 4. Implementar la UI en `src/app/`.
-5. `pnpm test` (o `pnpm test:watch` sobre el módulo tocado) y `pnpm lint` antes de commitear.
+5. `pnpm check` (lint + typecheck + tests; o `pnpm test:watch` sobre el módulo tocado mientras iterás) antes de commitear.

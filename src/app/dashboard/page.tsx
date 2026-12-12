@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SessionExpired } from "@/app/_components/session-expired";
 import { db } from "@/db";
 import { currencyExponent } from "@/lib/currency";
 import { getCurrentUser } from "@/server/auth/session";
@@ -47,15 +48,9 @@ function toView(
 export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (user === null) {
-    // El proxy ya redirige sin cookie; esto cubre sesión expirada entre el
-    // proxy y acá (la página exige usuario resuelto contra la DB).
-    return (
-      <main className="flex flex-1 items-center justify-center p-4">
-        <p className="text-sm text-muted">
-          Tu sesión expiró. Recargá la página para iniciar sesión.
-        </p>
-      </main>
-    );
+    // El proxy ya redirige sin cookie; esto cubre una cookie cuya sesión ya
+    // no existe en la DB (expirada o borrada por un recovery).
+    return <SessionExpired returnTo="/dashboard" />;
   }
 
   const { own, shared } = await listBoxes(db, user.id);

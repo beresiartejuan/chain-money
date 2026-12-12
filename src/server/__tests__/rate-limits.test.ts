@@ -1,4 +1,5 @@
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { createTestDb } from "@/db/__tests__/helpers";
 import { checkRateLimit, resetRateLimit } from "@/server/rate-limit";
 import {
   RATE_LIMITS,
@@ -11,7 +12,7 @@ import {
  * cada punto con su key real (`rateLimitKey`) y verifica que la llamada
  * siguiente se bloquea con `retryAfterMs > 0`. Es un smoke de la
  * configuración (números y keys), no de `checkRateLimit`, que tiene su suite
- * propia (`rate-limit.test.ts`). Sin DB.
+ * propia (`rate-limit.test.ts`). DB de test.
  */
 
 vi.mock("server-only", () => ({}));
@@ -20,35 +21,34 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// No hay nada que limpiar por archivo: cada `resetRateLimit` por caso deja
-// el store sin entradas de este test.
-afterAll(() => {
-  for (const name of Object.keys(RATE_LIMITS)) {
-    resetRateLimit(`${name}:smoke`);
-  }
-});
-
 describe("rate-limits consolidados (T083)", () => {
+  const { db, migrateOnce } = createTestDb();
+
+  beforeAll(async () => {
+    await migrateOnce();
+  });
+
   it.each(
     Object.keys(RATE_LIMITS) as RateLimitName[],
-  )("%s: agota el cupo y la llamada %d+1 se bloquea con retryAfterMs", (name) => {
+  )("%s: agota el cupo y la llamada %d+1 se bloquea con retryAfterMs", async (name) => {
     const { limit, windowMs } = RATE_LIMITS[name];
     const key = rateLimitKey(name, "smoke");
-    resetRateLimit(key);
+    await resetRateLimit(db, key);
 
     for (let i = 0; i < limit; i += 1) {
-      expect(checkRateLimit(key, limit, windowMs).allowed).toBe(true);
+      expect((await checkRateLimit(db, key, limit, windowMs)).allowed).toBe(
+        true,
+      );
     }
-    expect(checkRateLimit(key, limit, windowMs)).toEqual({
+    expect(await checkRateLimit(db, key, limit, windowMs)).toEqual({
       allowed: false,
       retryAfterMs: expect.any(Number),
     });
     expect(
-      (checkRateLimit(key, limit, windowMs) as { retryAfterMs: number })
-        .retryAfterMs,
+      (await checkRateLimit(db, key, limit, windowMs)).retryAfterMs,
     ).toBeGreaterThan(0);
 
-    resetRateLimit(key);
+    await resetRateLimit(db, key);
   });
 
   it("rateLimitKey produce las keys exactas del contrato (keyPrefix:identifier)", () => {

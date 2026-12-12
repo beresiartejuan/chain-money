@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { parseAmountToMinorUnits } from "@/lib/money";
-import { ValidationError } from "@/server/errors";
 
 /**
  * Validación compartida de inputs de transacción (T056): la usa el service
@@ -65,24 +64,6 @@ function parseAmountStrict(input: string, exponent: number): AmountParseResult {
 }
 
 /**
- * Convierte un monto decimal (ej. "12.34") a unidades menores para el
- * exponente dado. Es la misma validación que aplica `transactionSchema`
- * sobre el campo `amount`, pero como función directa: lanza
- * `ValidationError` con `fieldErrors.amount` si la entrada no es aceptable
- * (formato, decimales de más, cero o negativo).
- */
-export function parseTransactionAmount(
-  input: string,
-  exponent: number,
-): number {
-  const result = parseAmountStrict(input, exponent);
-  if (!result.ok) {
-    throw new ValidationError({ amount: [result.message] });
-  }
-  return result.minor;
-}
-
-/**
  * Schema del campo `amount`: entra un string decimal y sale el monto en
  * unidades menores (`"12.34"` con exponent 2 → `1234`). La validación usa
  * `.superRefine()` (mismo patrón que la política de password en
@@ -117,7 +98,7 @@ function amountSchema(currencyExponent: number) {
  * schema por moneda.
  *
  * - `type`: solo deposit o withdraw (reset no es un input de usuario).
- * - `amount`: string decimal → minor units (ver `parseTransactionAmount`).
+ * - `amount`: string decimal → minor units (ver `amountSchema`).
  * - `counterparty`: opcional, ≤ 120 tras trim.
  * - `note`: opcional, ≤ 150 tras trim.
  * - Llaves desconocidas se descartan (strip), así que un input con

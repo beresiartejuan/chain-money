@@ -4,11 +4,8 @@ import { cache } from "react";
 import { db } from "@/db";
 import type { User } from "@/db/schema";
 import { hashAccessToken } from "@/lib/crypto/token";
-import {
-  SESSION_COOKIE_NAME,
-  sessionCookieOptions,
-} from "@/server/auth/cookies";
-import { createSessionRow, resolveSessionUser } from "@/server/auth/service";
+import { SESSION_COOKIE_NAME } from "@/server/auth/cookies";
+import { resolveSessionUser } from "@/server/auth/service";
 import { UnauthorizedError } from "@/server/errors";
 
 /**
@@ -17,21 +14,6 @@ import { UnauthorizedError } from "@/server/errors";
  * de hardening de `cookies.ts`. La lógica de DB vive en `service.ts`, que es
  * la parte testeable; aquí solo queda el glue con el request.
  */
-
-/**
- * Genera un token, inserta la fila de sesión (hash como id) y setea la cookie
- * httpOnly con el token crudo. Devuelve el token crudo, solo para el flujo
- * interno del request (p. ej. debugging o pasarlo a otra capa); la UI no lo
- * necesita.
- */
-export async function createSession(userId: string): Promise<string> {
-  const { token } = await createSessionRow(db, userId);
-
-  const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());
-
-  return token;
-}
 
 /**
  * Devuelve el usuario autenticado para el request actual, o `null` si no hay

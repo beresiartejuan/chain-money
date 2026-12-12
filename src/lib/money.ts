@@ -6,6 +6,22 @@
 const DECIMAL_PATTERN = /^\d+(\.\d+)?$/;
 
 /**
+ * Saldo máximo de una alcancía, en unidades menores.
+ *
+ * Es `Number.MAX_SAFE_INTEGER` (2^53 - 1): el balance se calcula con un
+ * `SUM` en SQL y se lee como `number` en JS, así que por encima de ese valor
+ * la aritmética pierde precisión en silencio. Un depósito que dejaría el
+ * saldo por encima de este tope se rechaza con `BalanceLimitExceededError`
+ * (`balance_limit`) dentro de la transacción de DB, así que ningún saldo
+ * persistido puede superarlo vía `createTransaction`.
+ *
+ * Es un tope técnico de precisión, no de producto: el monto máximo de un
+ * movimiento individual ya es `MAX_SAFE_INTEGER` (ver
+ * `parseAmountToMinorUnits`). Bajarlo requiere solo cambiar esta constante.
+ */
+export const MAX_BOX_BALANCE = Number.MAX_SAFE_INTEGER;
+
+/**
  * Convierte un monto decimal (ej. "12.34") a unidades menores (1234).
  *
  * Reglas:

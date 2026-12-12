@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/db";
-import { requireCurrentUser } from "@/server/auth/session";
+import { withCurrentUser } from "@/server/actions-helpers";
 import {
   type ErrorCode,
   NotFoundError,
@@ -11,20 +11,18 @@ import {
   TokenAlreadyRedeemedError,
   TokenExpiredError,
   TokenInvalidError,
-  UnauthorizedError,
   ValidationError,
 } from "@/server/errors";
 import {
   createToken as createTokenInDb,
   expireToken as expireTokenInDb,
-  listTokens as listTokensInDb,
   redeemToken as redeemTokenInDb,
   revokeToken as revokeTokenInDb,
 } from "@/server/tokens/service";
 
 /**
  * Server actions de tokens (capa delgada, T049/T050): resuelven la sesión
- * con `requireCurrentUser` y delegan toda la lógica a `service.ts`.
+ * con `withCurrentUser` y delegan toda la lógica a `service.ts`.
  * Devuelven resultados tipados y serializables: los errores de dominio se
  * convierten en `{ ok: false, error: { code, ... } }`; los inesperados se
  * propagan y Next los redacta antes de llegar al cliente.
@@ -60,44 +58,35 @@ export async function createTokenAction(
   boxId: string,
   permissions: string[],
 ): Promise<CreateTokenActionResult> {
-  let userId: string;
-  try {
-    const user = await requireCurrentUser();
-    userId = user.id;
-  } catch (error) {
-    if (error instanceof UnauthorizedError) {
-      return { ok: false, error: { code: "unauthorized" satisfies ErrorCode } };
-    }
-    throw error;
-  }
-
-  try {
-    const result = await createTokenInDb(db, userId, boxId, permissions);
-    return {
-      ok: true,
-      token: result.token,
-      id: result.id,
-      prefix: result.prefix,
-      permissions: result.permissions,
-    };
-  } catch (error) {
-    if (error instanceof ValidationError) {
+  return withCurrentUser(async (userId): Promise<CreateTokenActionResult> => {
+    try {
+      const result = await createTokenInDb(db, userId, boxId, permissions);
       return {
-        ok: false,
-        error: {
-          code: "validation" satisfies ErrorCode,
-          fieldErrors: error.fieldErrors,
-        },
+        ok: true,
+        token: result.token,
+        id: result.id,
+        prefix: result.prefix,
+        permissions: result.permissions,
       };
+    } catch (error) {
+      if (error instanceof ValidationError) {
+        return {
+          ok: false,
+          error: {
+            code: "validation" satisfies ErrorCode,
+            fieldErrors: error.fieldErrors,
+          },
+        };
+      }
+      if (error instanceof NotFoundError) {
+        return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
+      }
+      if (error instanceof PermissionError) {
+        return { ok: false, error: { code: "forbidden" satisfies ErrorCode } };
+      }
+      throw error; // errores inesperados: los redacta Next
     }
-    if (error instanceof NotFoundError) {
-      return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
-    }
-    if (error instanceof PermissionError) {
-      return { ok: false, error: { code: "forbidden" satisfies ErrorCode } };
-    }
-    throw error; // errores inesperados: los redacta Next
-  }
+  });
 }
 
 /** Éxito de redeemToken: la UI redirige a la alcancía. */
@@ -127,56 +116,47 @@ export type RedeemTokenActionResult =
 export async function redeemTokenAction(
   rawToken: string,
 ): Promise<RedeemTokenActionResult> {
-  let userId: string;
-  try {
-    const user = await requireCurrentUser();
-    userId = user.id;
-  } catch (error) {
-    if (error instanceof UnauthorizedError) {
-      return { ok: false, error: { code: "unauthorized" satisfies ErrorCode } };
+  return withCurrentUser(async (userId): Promise<RedeemTokenActionResult> => {
+    try {
+      const { boxId } = await redeemTokenInDb(db, userId, rawToken);
+      return { ok: true, boxId };
+    } catch (error) {
+      if (error instanceof TokenInvalidError) {
+        return {
+          ok: false,
+          error: { code: "token_invalid" satisfies ErrorCode },
+        };
+      }
+      if (error instanceof TokenExpiredError) {
+        return {
+          ok: false,
+          error: { code: "token_expired" satisfies ErrorCode },
+        };
+      }
+      if (error instanceof TokenAlreadyRedeemedError) {
+        return {
+          ok: false,
+          error: { code: "token_already_redeemed" satisfies ErrorCode },
+        };
+      }
+      if (error instanceof OwnBoxRedeemError) {
+        return {
+          ok: false,
+          error: { code: "own_box_redeem" satisfies ErrorCode },
+        };
+      }
+      if (error instanceof RateLimitError) {
+        return {
+          ok: false,
+          error: {
+            code: "rate_limited" satisfies ErrorCode,
+            retryAfterMs: error.retryAfterMs,
+          },
+        };
+      }
+      throw error;
     }
-    throw error;
-  }
-
-  try {
-    const { boxId } = await redeemTokenInDb(db, userId, rawToken);
-    return { ok: true, boxId };
-  } catch (error) {
-    if (error instanceof TokenInvalidError) {
-      return {
-        ok: false,
-        error: { code: "token_invalid" satisfies ErrorCode },
-      };
-    }
-    if (error instanceof TokenExpiredError) {
-      return {
-        ok: false,
-        error: { code: "token_expired" satisfies ErrorCode },
-      };
-    }
-    if (error instanceof TokenAlreadyRedeemedError) {
-      return {
-        ok: false,
-        error: { code: "token_already_redeemed" satisfies ErrorCode },
-      };
-    }
-    if (error instanceof OwnBoxRedeemError) {
-      return {
-        ok: false,
-        error: { code: "own_box_redeem" satisfies ErrorCode },
-      };
-    }
-    if (error instanceof RateLimitError) {
-      return {
-        ok: false,
-        error: {
-          code: "rate_limited" satisfies ErrorCode,
-          retryAfterMs: error.retryAfterMs,
-        },
-      };
-    }
-    throw error;
-  }
+  });
 }
 
 /** Éxito de revokeToken: la fila del token fue eliminada. */
@@ -207,37 +187,28 @@ export type RevokeTokenActionResult =
 export async function revokeTokenAction(
   tokenId: string,
 ): Promise<RevokeTokenActionResult> {
-  let userId: string;
-  try {
-    const user = await requireCurrentUser();
-    userId = user.id;
-  } catch (error) {
-    if (error instanceof UnauthorizedError) {
-      return { ok: false, error: { code: "unauthorized" satisfies ErrorCode } };
+  return withCurrentUser(async (userId): Promise<RevokeTokenActionResult> => {
+    try {
+      const { id } = await revokeTokenInDb(db, userId, tokenId);
+      return { ok: true, id };
+    } catch (error) {
+      if (error instanceof TokenAlreadyRedeemedError) {
+        return {
+          ok: false,
+          error: {
+            code: "token_already_redeemed" satisfies ErrorCode,
+          },
+        };
+      }
+      if (error instanceof NotFoundError) {
+        return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
+      }
+      if (error instanceof PermissionError) {
+        return { ok: false, error: { code: "forbidden" satisfies ErrorCode } };
+      }
+      throw error; // errores inesperados: los redacta Next
     }
-    throw error;
-  }
-
-  try {
-    const { id } = await revokeTokenInDb(db, userId, tokenId);
-    return { ok: true, id };
-  } catch (error) {
-    if (error instanceof TokenAlreadyRedeemedError) {
-      return {
-        ok: false,
-        error: {
-          code: "token_already_redeemed" satisfies ErrorCode,
-        },
-      };
-    }
-    if (error instanceof NotFoundError) {
-      return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
-    }
-    if (error instanceof PermissionError) {
-      return { ok: false, error: { code: "forbidden" satisfies ErrorCode } };
-    }
-    throw error; // errores inesperados: los redacta Next
-  }
+  });
 }
 
 /** Éxito de expireToken: el token (posiblemente ya expirado) en su estado. */
@@ -266,95 +237,26 @@ export type ExpireTokenActionResult =
 export async function expireTokenAction(
   tokenId: string,
 ): Promise<ExpireTokenActionResult> {
-  let userId: string;
-  try {
-    const user = await requireCurrentUser();
-    userId = user.id;
-  } catch (error) {
-    if (error instanceof UnauthorizedError) {
-      return { ok: false, error: { code: "unauthorized" satisfies ErrorCode } };
+  return withCurrentUser(async (userId): Promise<ExpireTokenActionResult> => {
+    try {
+      const token = await expireTokenInDb(db, userId, tokenId);
+      return { ok: true, id: token.id, status: token.status };
+    } catch (error) {
+      if (error instanceof TokenAlreadyRedeemedError) {
+        return {
+          ok: false,
+          error: {
+            code: "token_already_redeemed" satisfies ErrorCode,
+          },
+        };
+      }
+      if (error instanceof NotFoundError) {
+        return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
+      }
+      if (error instanceof PermissionError) {
+        return { ok: false, error: { code: "forbidden" satisfies ErrorCode } };
+      }
+      throw error;
     }
-    throw error;
-  }
-
-  try {
-    const token = await expireTokenInDb(db, userId, tokenId);
-    return { ok: true, id: token.id, status: token.status };
-  } catch (error) {
-    if (error instanceof TokenAlreadyRedeemedError) {
-      return {
-        ok: false,
-        error: {
-          code: "token_already_redeemed" satisfies ErrorCode,
-        },
-      };
-    }
-    if (error instanceof NotFoundError) {
-      return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
-    }
-    if (error instanceof PermissionError) {
-      return { ok: false, error: { code: "forbidden" satisfies ErrorCode } };
-    }
-    throw error;
-  }
-}
-
-/** Item de la lista de tokens (T053): sin hash ni token crudo, solo prefix. */
-export type ListTokensActionItem = {
-  id: string;
-  tokenPrefix: string;
-  permissions: string[];
-  status: string;
-  createdAt: number;
-  redeemedAt: number | null;
-  redeemedByName: string | null;
-};
-
-/** Éxito de listTokens: los tokens de la alcancía, más nuevos primero. */
-export type ListTokensActionSuccess = {
-  ok: true;
-  tokens: ListTokensActionItem[];
-};
-
-/** Fallo tipado devuelto por `listTokensAction`. */
-export type ListTokensActionError =
-  | { code: "not_found" }
-  | { code: "forbidden" }
-  | { code: "unauthorized" };
-
-/** Unión de resultados de `listTokensAction`. */
-export type ListTokensActionResult =
-  | ListTokensActionSuccess
-  | { ok: false; error: ListTokensActionError };
-
-/**
- * Lista los tokens de la alcancía `boxId` (T053): solo el owner, y el
- * payload jamás incluye el hash ni el token crudo (solo el prefix).
- */
-export async function listTokensAction(
-  boxId: string,
-): Promise<ListTokensActionResult> {
-  let userId: string;
-  try {
-    const user = await requireCurrentUser();
-    userId = user.id;
-  } catch (error) {
-    if (error instanceof UnauthorizedError) {
-      return { ok: false, error: { code: "unauthorized" satisfies ErrorCode } };
-    }
-    throw error;
-  }
-
-  try {
-    const tokens = await listTokensInDb(db, userId, boxId);
-    return { ok: true, tokens };
-  } catch (error) {
-    if (error instanceof NotFoundError) {
-      return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
-    }
-    if (error instanceof PermissionError) {
-      return { ok: false, error: { code: "forbidden" satisfies ErrorCode } };
-    }
-    throw error;
-  }
+  });
 }

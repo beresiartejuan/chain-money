@@ -151,19 +151,25 @@ describe("transactions — retry ante SQLITE_BUSY (T055–T059)", () => {
     expect(calls).toBe(1);
   });
 
-  it("deposit no toca transaction: no hay retry posible", async () => {
+  it("deposit: corre en transacción (tope de saldo bajo lock) y reintenta ante SQLITE_BUSY", async () => {
     const owner = await insertUser(db);
     const box = await createBox(db, owner.id, {
       name: "Busy deposit",
       currency: "USD",
     });
 
+    // El depósito necesita el lock de `BEGIN IMMEDIATE` para chequear el tope
+    // de saldo (`MAX_BOX_BALANCE`): por eso pasa por `db.transaction` y tiene
+    // el mismo retry que el withdraw.
     let calls = 0;
-    const countingDb = new Proxy(db, {
+    const flakyDb = new Proxy(db, {
       get(target, prop, receiver) {
         if (prop === "transaction") {
           return (callback: () => Promise<unknown>) => {
             calls += 1;
+            if (calls === 1) {
+              return Promise.reject(busyError());
+            }
             return target.transaction(callback);
           };
         }
@@ -171,12 +177,13 @@ describe("transactions — retry ante SQLITE_BUSY (T055–T059)", () => {
       },
     });
 
-    const tx = await createTransaction(countingDb, owner.id, box.id, {
+    const tx = await createTransaction(flakyDb, owner.id, box.id, {
       type: "deposit",
       amount: "5",
     });
     expect(tx.type).toBe("deposit");
-    expect(calls).toBe(0);
+    expect(calls).toBe(2);
+    expect(await sumBalance(db, box.id)).toBe(5_00);
   });
 
   it("resetBox: 1er SQLITE_BUSY, reintento resetea igual", async () => {

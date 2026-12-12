@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import {
-  parseTransactionAmount,
   type TransactionInput,
   transactionSchema,
 } from "@/lib/validation/transaction";
-import { ValidationError } from "@/server/errors";
 
 /**
  * T056 — validación de montos/nota/contraparte. Sin DB: schemas puros. Los
@@ -199,35 +197,5 @@ describe("transactionSchema (exponent 0, ej. CLP/JPY)", () => {
     const result = schema.safeParse({ type: "deposit", amount: "12.34" });
     expect(result.success).toBe(false);
     expect(fieldIssue(result, "amount")).toMatch(/no admite decimales/);
-  });
-});
-
-describe("parseTransactionAmount", () => {
-  it("devuelve el minor para un monto válido según el exponente", () => {
-    expect(parseTransactionAmount("12.34", 2)).toBe(1234);
-    expect(parseTransactionAmount("12", 2)).toBe(1200);
-    expect(parseTransactionAmount("12", 0)).toBe(12);
-  });
-
-  it("lanza ValidationError con fieldErrors.amount ante entrada inválida", () => {
-    for (const [input, exponent] of [
-      ["12.345", 2],
-      ["12.5", 0],
-      ["0", 2],
-      ["-3", 2],
-      ["abc", 2],
-      ["", 2],
-    ] as const) {
-      try {
-        parseTransactionAmount(input, exponent);
-        expect.unreachable(`Debía lanzar con ${JSON.stringify(input)}`);
-      } catch (error) {
-        expect(error).toBeInstanceOf(ValidationError);
-        const ve = error as ValidationError;
-        expect(ve.code).toBe("validation");
-        expect(ve.fieldErrors.amount).toBeDefined();
-        expect(ve.fieldErrors.amount?.length).toBeGreaterThan(0);
-      }
-    }
   });
 });

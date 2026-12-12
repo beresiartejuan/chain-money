@@ -97,7 +97,7 @@ describe("redeemToken — carreras y datos inconsistente (T050/T051)", () => {
     const { token, id } = await createToken(db, owner.id, box.id, [
       "view:transactions",
     ]);
-    resetRateLimit(`redeem:${guest.id}`);
+    await resetRateLimit(db, `redeem:${guest.id}`);
     return { raw: token, id };
   }
 
@@ -163,7 +163,7 @@ describe("redeemToken — carreras y datos inconsistente (T050/T051)", () => {
       status: "active",
       createdBy: owner.id,
     });
-    resetRateLimit(`redeem:${guest.id}`);
+    await resetRateLimit(db, `redeem:${guest.id}`);
 
     const sabotagedDb = new Proxy(db, {
       get(target, prop, receiver) {
@@ -268,7 +268,7 @@ describe("redeemToken — carreras y datos inconsistente (T050/T051)", () => {
     const { token } = await createToken(db, owner.id, orphanBoxId, [
       "view:transactions",
     ]);
-    resetRateLimit(`redeem:${guest.id}`);
+    await resetRateLimit(db, `redeem:${guest.id}`);
 
     // Borro la box: el token queda apuntando a una box inexistente.
     await db.delete(savingsBoxes).where(eq(savingsBoxes.id, orphanBoxId));

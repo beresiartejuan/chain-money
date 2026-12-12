@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "biome check",
+    "lint:fix": "biome check --write",
     "format": "biome format --write",
+    "typecheck": "next typegen && tsc --noEmit",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -18,7 +21,6 @@
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
-    "dotenv": "^18.0.0",
     "drizzle-orm": "1.0.0-rc.4",
     "next": "16.3.5",
     "react": "19.2.8",
@@ -30,14 +32,18 @@
   "devDependencies": {
     "@biomejs/biome": "2.4.2",
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitest/coverage-v8": "^5.0.1",
+    "dotenv": "^18.0.10",
     "drizzle-kit": "1.0.0-rc.4",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^5.0.1"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "packageManager": "pnpm@10.30.3"
 }

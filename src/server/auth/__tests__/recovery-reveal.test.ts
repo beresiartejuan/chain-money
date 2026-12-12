@@ -46,12 +46,12 @@ describe("revealRecoveryPhrase (T034)", () => {
     await migrateOnce();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     // Silenciamos el log de auditoría durante los tests y lo espiamos.
-    logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    logSpy = vi.spyOn(console, "info").mockImplementation(() => {});
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     logSpy.mockRestore();
   });
 
@@ -65,7 +65,7 @@ describe("revealRecoveryPhrase (T034)", () => {
       },
       key,
     );
-    resetRateLimit(`reveal:${user.id}`);
+    await resetRateLimit(db, `reveal:${user.id}`);
 
     const result = await revealRecoveryPhrase(db, user.id, key);
 
@@ -73,7 +73,7 @@ describe("revealRecoveryPhrase (T034)", () => {
     // unidas por `-`); lo revelado tiene que ser idéntico.
     expect(result.recoveryPhrase).toBe(recoveryPhrase);
     expect(result.recoveryPhrase.split("-")).toHaveLength(12);
-    resetRateLimit(`reveal:${user.id}`);
+    await resetRateLimit(db, `reveal:${user.id}`);
   });
 
   it("usuario sin frase guardada (cuenta pre-T033) → NoRecoveryPhraseError", async () => {
@@ -91,7 +91,7 @@ describe("revealRecoveryPhrase (T034)", () => {
       .update(users)
       .set({ recoveryPhraseEncrypted: null, recoveryPhraseHash: null })
       .where(eq(users.id, user.id));
-    resetRateLimit(`reveal:${user.id}`);
+    await resetRateLimit(db, `reveal:${user.id}`);
 
     await expect(revealRecoveryPhrase(db, user.id, key)).rejects.toBeInstanceOf(
       NoRecoveryPhraseError,
@@ -99,7 +99,7 @@ describe("revealRecoveryPhrase (T034)", () => {
     await expect(revealRecoveryPhrase(db, user.id, key)).rejects.toMatchObject({
       code: "no_recovery_phrase",
     });
-    resetRateLimit(`reveal:${user.id}`);
+    await resetRateLimit(db, `reveal:${user.id}`);
   });
 
   it("4ta llamada en la hora → RateLimitError con retryAfterMs; liberación al vencer la ventana", async () => {
@@ -114,7 +114,7 @@ describe("revealRecoveryPhrase (T034)", () => {
         },
         key,
       );
-      resetRateLimit(`reveal:${user.id}`);
+      await resetRateLimit(db, `reveal:${user.id}`);
 
       // Las primeras 3 llamadas de la hora tienen cupo.
       for (let i = 0; i < REVEAL_LIMIT; i += 1) {
@@ -141,7 +141,7 @@ describe("revealRecoveryPhrase (T034)", () => {
       ).resolves.toMatchObject({ recoveryPhrase: expect.any(String) });
     } finally {
       vi.useRealTimers();
-      resetRateLimit("reveal:ratelimit-user");
+      await resetRateLimit(db, "reveal:ratelimit-user");
     }
   });
 
@@ -159,7 +159,7 @@ describe("revealRecoveryPhrase (T034)", () => {
       .update(users)
       .set({ recoveryPhraseEncrypted: null, recoveryPhraseHash: null })
       .where(eq(users.id, user.id));
-    resetRateLimit(`reveal:${user.id}`);
+    await resetRateLimit(db, `reveal:${user.id}`);
 
     for (let i = 0; i < REVEAL_LIMIT; i += 1) {
       await expect(
@@ -170,7 +170,7 @@ describe("revealRecoveryPhrase (T034)", () => {
     await expect(revealRecoveryPhrase(db, user.id, key)).rejects.toBeInstanceOf(
       RateLimitError,
     );
-    resetRateLimit(`reveal:${user.id}`);
+    await resetRateLimit(db, `reveal:${user.id}`);
   });
 
   it("key incorrecta → RecoveryPhraseUnreadableError (nunca escapa el AeadError crudo)", async () => {
@@ -183,7 +183,7 @@ describe("revealRecoveryPhrase (T034)", () => {
       },
       key,
     );
-    resetRateLimit(`reveal:${user.id}`);
+    await resetRateLimit(db, `reveal:${user.id}`);
 
     const otherKey = encodeEncryptionKeyForTests();
     await expect(
@@ -192,7 +192,7 @@ describe("revealRecoveryPhrase (T034)", () => {
     await expect(
       revealRecoveryPhrase(db, user.id, otherKey),
     ).rejects.toMatchObject({ code: "recovery_phrase_unreadable" });
-    resetRateLimit(`reveal:${user.id}`);
+    await resetRateLimit(db, `reveal:${user.id}`);
   });
 
   it("auditoría: log de timestamp + userId, jamás la frase", async () => {
@@ -205,7 +205,7 @@ describe("revealRecoveryPhrase (T034)", () => {
       },
       key,
     );
-    resetRateLimit(`reveal:${user.id}`);
+    await resetRateLimit(db, `reveal:${user.id}`);
 
     await revealRecoveryPhrase(db, user.id, key);
 
@@ -222,7 +222,7 @@ describe("revealRecoveryPhrase (T034)", () => {
     for (const word of recoveryPhrase.split("-")) {
       expect(loggedWords).not.toContain(word);
     }
-    resetRateLimit(`reveal:${user.id}`);
+    await resetRateLimit(db, `reveal:${user.id}`);
   });
 
   it("constantes del límite: 3 intentos por hora", () => {

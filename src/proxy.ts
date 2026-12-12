@@ -26,6 +26,10 @@ const REDEEM_PATH = "/redeem";
 const AUTH_ROUTES = ["/login", "/register", "/recover"] as const;
 /** Destino por defecto para un visitante autenticado. */
 const AUTHENTICATED_DEFAULT = "/dashboard";
+/** Ruta a la que se manda a quien no tiene sesión y pide una privada. */
+const LOGIN_PATH = "/login";
+/** Origen ficticio: solo sirve para armar la URL relativa con `searchParams`. */
+const PLACEHOLDER_ORIGIN = "http://localhost";
 
 /**
  * ¿Es una ruta privada (requiere sesión)?
@@ -54,7 +58,18 @@ export function isAuthRoute(pathname: string): boolean {
 }
 
 /**
- * Decide la acción del proxy a partir del path y de si hay cookie de sesión.
+ * Arma `/login?next=<target>` con `searchParams`, que codifica `?`, `&`, `=`
+ * y `+` del destino. `target` es el pathname + query de la URL original.
+ */
+function loginLocation(target: string): string {
+  const url = new URL(LOGIN_PATH, PLACEHOLDER_ORIGIN);
+  url.searchParams.set("next", target);
+  return `${url.pathname}${url.search}`;
+}
+
+/**
+ * Decide la acción del proxy a partir del path, del query string y de si hay
+ * cookie de sesión.
  *
  * Purita (no toca el request), para poder testear la matriz completa de
  * redirects sin runtime de Next.js. Devuelve `null` cuando el request sigue
@@ -63,6 +78,7 @@ export function isAuthRoute(pathname: string): boolean {
 export function proxyDecision(
   pathname: string,
   hasSessionCookie: boolean,
+  search = "",
 ): { location: string } | null {
   if (hasSessionCookie) {
     // Con sesión: `/` y las rutas de auth llevan al dashboard. Las rutas
@@ -73,10 +89,11 @@ export function proxyDecision(
     return null;
   }
 
-  // Sin sesión: las rutas privadas van a /login conservando el destino en
-  // `next` (el LoginForm ya valida que sea ruta interna y hace fallback).
+  // Sin sesión: las rutas privadas van a /login conservando el destino
+  // (pathname + query) en `next`. El LoginForm valida que sea ruta interna
+  // (`safeInternalPath`) y hace fallback a /dashboard.
   if (requiresAuth(pathname)) {
-    return { location: `/login?next=${encodeURIComponent(pathname)}` };
+    return { location: loginLocation(`${pathname}${search}`) };
   }
   // `/` sin sesión muestra la landing pública (page.tsx en la raíz); el
   // resto (auth routes, /api, estáticos…) pasa sin cambios.
@@ -93,6 +110,7 @@ export function proxy(request: NextRequest): NextResponse {
   const decision = proxyDecision(
     request.nextUrl.pathname,
     request.cookies.has(SESSION_COOKIE_NAME),
+    request.nextUrl.search,
   );
   if (decision === null) {
     return NextResponse.next();

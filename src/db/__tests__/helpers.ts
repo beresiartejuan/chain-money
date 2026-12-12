@@ -23,7 +23,9 @@ export function createTestDb() {
 
   let migrated = false;
   async function migrateOnce(): Promise<void> {
-    if (migrated) return;
+    if (migrated) {
+      return;
+    }
     await migrate(db, { migrationsFolder: join(process.cwd(), "drizzle") });
     migrated = true;
   }

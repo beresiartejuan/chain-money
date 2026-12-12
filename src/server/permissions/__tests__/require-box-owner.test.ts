@@ -42,7 +42,9 @@ async function insertBox(
     .values({ id: newId(), ownerId, name: "Box gate", currency: "USD" })
     .returning();
   const box = inserted[0];
-  if (!box) throw new Error("Failed to insert seed box");
+  if (!box) {
+    throw new Error("Failed to insert seed box");
+  }
   return box;
 }
 

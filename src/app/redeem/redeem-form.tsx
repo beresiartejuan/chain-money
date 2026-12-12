@@ -1,13 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { type FormEvent, useState, useTransition } from "react";
 
 import {
   FormErrorBanner,
   SubmitButton,
 } from "@/app/(auth)/_components/form-fields";
-import { redeemTokenAction } from "@/server/tokens/actions";
+import {
+  type RedeemTokenActionResult,
+  redeemTokenAction,
+} from "@/server/tokens/actions";
 
 /**
  * T078 — Formulario de canje de tokens (`/redeem`).
@@ -108,13 +111,25 @@ export function RedeemForm() {
   const plausible = isPlausibleToken(trimmed);
   const hint = !plausible && trimmed.length > 0 ? FORMAT_HINT : null;
 
-  function handleSubmit(formData: FormData) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // `onSubmit` en vez de `action`: con `action`, React resetea el form
+    // nativo tras cada envío y se borraba el token aun con error.
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     startTransition(async () => {
       setError(null);
       // trim(): el paste suele traer espacios o saltos alrededor del token.
       const rawToken = String(formData.get("token") ?? "").trim();
 
-      const result = await redeemTokenAction(rawToken);
+      let result: RedeemTokenActionResult;
+      try {
+        result = await redeemTokenAction(rawToken);
+      } catch {
+        // Red caída o 500 de la action: sin try/catch la excepción llega al
+        // error boundary y se pierde el token pegado.
+        setError(REDEEM_GENERIC_ERROR);
+        return;
+      }
       if (result.ok) {
         router.push(`/dashboard/boxes/${result.boxId}`);
         return;
@@ -126,7 +141,7 @@ export function RedeemForm() {
   return (
     <form
       className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6"
-      action={handleSubmit}
+      onSubmit={handleSubmit}
     >
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold text-fg">Canjear token</h2>

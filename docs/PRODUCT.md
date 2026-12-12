@@ -12,7 +12,7 @@ Cada usuario se registra con:
 
 | Campo | Notas |
 |---|---|
-| `email` | Identificador único de la cuenta. |
+| `email` | Identificador único de la cuenta (case-insensitive: se guarda en minúsculas, sin espacios en los bordes). |
 | `password` | Hash en base de datos, nunca en texto plano. |
 | `name` | Nombre visible. |
 
@@ -83,6 +83,7 @@ El token **controla el canje**, no el acceso ya otorgado. Decisión confirmada p
   - desde una **fecha** dada, o
   - desde un **ID de transacción** dado, para una alcancía dada.
 - El cliente guarda en **caché local** el cálculo del balance y, al consultar la API, solo pide y procesa **lo que le falta** en lugar de descargar todo el historial.
+- El saldo tiene un **tope máximo** de `Number.MAX_SAFE_INTEGER` en unidades menores (`MAX_BOX_BALANCE`, `src/lib/money.ts`). Un depósito que lo superaría se rechaza (`balance_limit`); el tope existe para que el balance nunca pierda precisión en JS.
 
 ## Invariantes de negocio (resumen)
 
@@ -96,6 +97,7 @@ El token **controla el canje**, no el acceso ya otorgado. Decisión confirmada p
 8. La **recovery phrase** va **encriptada** en la base de datos.
 9. El balance se **calcula**, no se almacena.
 10. Expirar o borrar un token **no revoca el acceso ya canjeado**: el token controla el canje, no el acceso otorgado (ver [decisión en Tokens de acceso](#decisión-expirarborrar-un-token-no-revoca-el-acceso-ya-canjeado)).
+11. El saldo de una alcancía **nunca supera `MAX_BOX_BALANCE`** (`Number.MAX_SAFE_INTEGER`): un depósito que lo superaría se rechaza sin insertarse.
 
 ## Fuera de alcance (no goals)
 

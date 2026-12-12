@@ -112,12 +112,29 @@ describe("registerSchema", () => {
       password: "corta",
     });
     expect(result.success).toBe(false);
-    if (result.success) throw new Error("expected parse failure");
+    if (result.success) {
+      throw new Error("expected parse failure");
+    }
     expect(
       result.error.issues.some(
         (issue: { path: unknown[] }) => issue.path[0] === "password",
       ),
     ).toBe(true);
+  });
+});
+
+describe("email case-insensitive", () => {
+  it("register, login y recover normalizan a minúsculas y recortan", () => {
+    const messy = "  User@Example.COM ";
+    const r = registerSchema.parse({
+      email: messy,
+      password: "contrasena-segura",
+      name: "Ana",
+    });
+    expect(r.email).toBe("user@example.com");
+    expect(loginSchema.parse({ email: messy, password: "x" }).email).toBe(
+      "user@example.com",
+    );
   });
 });
 

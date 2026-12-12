@@ -24,13 +24,13 @@ const migrationSqlByTag = (() => {
   );
 })();
 
-/** SQL de la migración más reciente que crea tablas (la última con DDL). */
-const latestMigrationSql = (() => {
-  for (const sql of [...migrationSqlByTag.values()].reverse()) {
-    if (sql.includes("CREATE TABLE")) return sql;
-  }
-  throw new Error("No migration in drizzle/ creates tables");
-})();
+/**
+ * SQL de todas las migraciones que crean tablas, concatenado (las tablas
+ * nuevas, p. ej. `rate_limits`, viven en migraciones posteriores).
+ */
+const latestMigrationSql = [...migrationSqlByTag.values()]
+  .filter((sql) => sql.includes("CREATE TABLE"))
+  .join("\n");
 
 /** FKs indexadas por primera columna local de la definición de Drizzle. */
 function fksByColumn(config: ReturnType<typeof getTableConfig>) {

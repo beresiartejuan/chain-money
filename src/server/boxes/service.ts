@@ -1,9 +1,8 @@
 import "server-only";
-import { count, desc, eq, inArray, sql } from "drizzle-orm";
+import { count, desc, eq, inArray } from "drizzle-orm";
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import {
   boxAccess,
-  type NewSavingsBox,
   type Permission,
   type SavingsBox,
   savingsBoxes,
@@ -12,10 +11,15 @@ import {
 } from "@/db/schema";
 import { isSupportedCurrency } from "@/lib/currency";
 import { newId } from "@/lib/ids";
+import {
+  BOX_NAME_MAX_LENGTH,
+  BOX_NAME_MIN_LENGTH,
+} from "@/lib/validation/box-name";
 import { withBusyRetry } from "@/server/busy-retry";
 import { LimitReachedError, ValidationError } from "@/server/errors";
 import { parsePermissionsJson } from "@/server/permissions/access";
 import { requireBoxAccess, requireBoxOwner } from "@/server/permissions/assert";
+import { balanceSql } from "@/server/transactions/balance";
 
 /**
  * Lógica de negocio de alcancías, pura respecto al request: cada función
@@ -36,11 +40,6 @@ type Db = LibSQLDatabase;
 export const MAX_BOXES_PER_USER = 5;
 
 /** Límites del nombre de una alcancía (se valida sobre el valor con trim). */
-import {
-  BOX_NAME_MAX_LENGTH,
-  BOX_NAME_MIN_LENGTH,
-} from "@/lib/validation/box-name";
-
 export { BOX_NAME_MAX_LENGTH, BOX_NAME_MIN_LENGTH };
 
 /** Entrada de creación: name sin normalizar y código de moneda. */
@@ -61,28 +60,55 @@ export type WithBalance = {
   balanceMinor: number;
 };
 
+/** Mensaje único de nombre inválido (crear y renombrar). */
+const BOX_NAME_LENGTH_MESSAGE = `El nombre debe tener entre ${BOX_NAME_MIN_LENGTH} y ${BOX_NAME_MAX_LENGTH} caracteres.`;
+
+/**
+ * Nombre normalizado (trim) si es un string de 1–80 chars; `null` si no.
+ * Las Server Actions reciben input no confiable: un valor que no es string
+ * (p. ej. `null` o un objeto armado a mano) es un error de validación, no
+ * un `TypeError` que termine en 500.
+ */
+function normalizeBoxName(raw: unknown): string | null {
+  if (typeof raw !== "string") {
+    return null;
+  }
+  const name = raw.trim();
+  if (name.length < BOX_NAME_MIN_LENGTH || name.length > BOX_NAME_MAX_LENGTH) {
+    return null;
+  }
+  return name;
+}
+
 /**
  * Valida `name` (1–80 chars luego de trim) y `currency` (catálogo cerrado,
- * case-sensitive; ver `isSupportedCurrency`). Lanza `ValidationError` con
- * `fieldErrors` por campo para que la UI marque los inputs.
+ * case-sensitive; ver `isSupportedCurrency`). Devuelve el input normalizado
+ * o lanza `ValidationError` con `fieldErrors` por campo para que la UI
+ * marque los inputs.
  */
-function validateBoxInput(input: CreateBoxInput): void {
-  const name = input.name.trim();
-  const fieldErrors: Record<string, string[]> = {};
+function validateBoxInput(input: unknown): CreateBoxInput {
+  const candidate =
+    typeof input === "object" && input !== null
+      ? (input as Record<string, unknown>)
+      : {};
+  const name = normalizeBoxName(candidate.name);
+  const currency =
+    typeof candidate.currency === "string" &&
+    isSupportedCurrency(candidate.currency)
+      ? candidate.currency
+      : null;
 
-  if (name.length < BOX_NAME_MIN_LENGTH || name.length > BOX_NAME_MAX_LENGTH) {
-    fieldErrors.name = [
-      `El nombre debe tener entre ${BOX_NAME_MIN_LENGTH} y ${BOX_NAME_MAX_LENGTH} caracteres.`,
-    ];
-  }
-
-  if (!isSupportedCurrency(input.currency)) {
-    fieldErrors.currency = ["Moneda no soportada."];
-  }
-
-  if (Object.keys(fieldErrors).length > 0) {
+  if (name === null || currency === null) {
+    const fieldErrors: Record<string, string[]> = {};
+    if (name === null) {
+      fieldErrors.name = [BOX_NAME_LENGTH_MESSAGE];
+    }
+    if (currency === null) {
+      fieldErrors.currency = ["Moneda no soportada."];
+    }
     throw new ValidationError(fieldErrors);
   }
+  return { name, currency };
 }
 
 /**
@@ -149,7 +175,7 @@ export async function createBox(
   userId: string,
   input: CreateBoxInput,
 ): Promise<SavingsBox> {
-  validateBoxInput(input);
+  const { name, currency } = validateBoxInput(input);
 
   const ownerExists = await db
     .select({ id: users.id })
@@ -160,19 +186,10 @@ export async function createBox(
     throw new Error(`No existe el usuario dueño de la alcancía: ${userId}`);
   }
 
-  const name = input.name.trim();
-  const { currency } = input;
-
   // `LimitReachedError` es una respuesta de dominio: `withBusyRetry` solo
   // reintenta SQLITE_BUSY y la deja propagar intacta.
   return withBusyRetry(() => insertBoxWithinLimit(db, userId, name, currency));
 }
-
-/**
- * Variante de `NewSavingsBox` que la action podría necesitar a futuro; se
- * exporta por simetría con el resto de los services.
- */
-export type CreateBoxRow = NewSavingsBox;
 
 /**
  * Alcancía compartida con el usuario: la box con los permisos efectivos que
@@ -200,19 +217,8 @@ export type ListBoxesResult = {
 };
 
 /**
- * Expresión SQL del balance (idéntica a la de `@/server/transactions/service`,
- * que es la fuente de verdad de la fórmula): `deposit` y `reset` suman
- * +amountMinor (el reset lleva amountMinor = -(balance previo), así que
- * sumarlo es correcto), `withdraw` suma -amountMinor. Devuelve el balance en
- * unidades menores; el `COALESCE` lo maneja la query agregada de `listBoxes`.
- */
-function balanceExpression() {
-  return sql<number>`COALESCE(SUM(CASE WHEN ${transactions.type} = 'withdraw' THEN -${transactions.amountMinor} ELSE ${transactions.amountMinor} END), 0)`;
-}
-
-/**
  * Balances de las alcancías `boxIds` en UNA sola query: `SUM ... GROUP BY
- * boxId` con la fórmula de `balanceExpression`. Devuelve un Map para lookup
+ * boxId` con la fórmula única de `balanceSql`. Devuelve un Map para lookup
  * O(1): una box sin transacciones no produce fila en el GROUP BY (la query
  * va contra `transactions`), así que las ausentes se tratan como 0 en el
  * caller (`?? 0`).
@@ -228,7 +234,7 @@ async function balancesByBoxId(
   const rows = await db
     .select({
       boxId: transactions.boxId,
-      balance: balanceExpression(),
+      balance: balanceSql(),
     })
     .from(transactions)
     .where(inArray(transactions.boxId, boxIds))
@@ -346,13 +352,9 @@ export async function renameBox(
   boxId: string,
   newName: string,
 ): Promise<SavingsBox> {
-  const name = newName.trim();
-  if (name.length < BOX_NAME_MIN_LENGTH || name.length > BOX_NAME_MAX_LENGTH) {
-    throw new ValidationError({
-      name: [
-        `El nombre debe tener entre ${BOX_NAME_MIN_LENGTH} y ${BOX_NAME_MAX_LENGTH} caracteres.`,
-      ],
-    });
+  const name = normalizeBoxName(newName);
+  if (name === null) {
+    throw new ValidationError({ name: [BOX_NAME_LENGTH_MESSAGE] });
   }
 
   await requireBoxOwner(db, userId, boxId);

@@ -1,9 +1,11 @@
+import { sql } from "drizzle-orm";
 import {
   index,
   integer,
   sqliteTable,
   text,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 /**
@@ -31,19 +33,30 @@ const createdAtOnly = {
  * Usuarios de la app. `id` es un UUIDv7 generado por la app
  * (ver `src/lib/ids.ts`); no hay default en la base de datos.
  */
-export const users = sqliteTable("users", {
-  id: text().primaryKey(),
-  email: text().notNull().unique(),
-  passwordHash: text().notNull(),
-  name: text().notNull(),
-  recoveryPhraseEncrypted: text(),
-  recoveryPhraseHash: text(),
-  ...timestamps,
-});
+export const users = sqliteTable(
+  "users",
+  {
+    id: text().primaryKey(),
+    email: text().notNull().unique(),
+    passwordHash: text().notNull(),
+    name: text().notNull(),
+    recoveryPhraseEncrypted: text(),
+    recoveryPhraseHash: text(),
+    ...timestamps,
+  },
+  (table) => [
+    // Emails case-insensitive: la app guarda siempre minúsculas; este índice
+    // es la red de seguridad a nivel DB (y hace fallar la migración si hay
+    // cuentas que solo difieren en mayúsculas).
+    uniqueIndex("users_email_lower_unique").on(sql`lower(${table.email})`),
+  ],
+);
 
 /**
  * Sesiones de usuario. `id` es el hash SHA-256 del token de sesión,
- * generado por la app (nunca se persiste el token en claro).
+ * generado por la app (nunca se persiste el token en claro). `expiresAt` es
+ * unix ms: la limpieza de sesiones vencidas (`purgeExpiredSessions`) filtra
+ * por esa columna, por eso tiene índice propio.
  */
 export const sessions = sqliteTable(
   "sessions",
@@ -55,7 +68,10 @@ export const sessions = sqliteTable(
     expiresAt: integer().notNull(),
     createdAt: integer().notNull(),
   },
-  (table) => [index("sessions_user_id_idx").on(table.userId)],
+  (table) => [
+    index("sessions_user_id_idx").on(table.userId),
+    index("sessions_expires_at_idx").on(table.expiresAt),
+  ],
 );
 
 /**
@@ -177,6 +193,18 @@ export const transactions = sqliteTable(
     ),
   ],
 );
+
+/**
+ * Contadores del rate limit (ventana fija por key), compartidos entre
+ * instancias serverless. Una fila por key; ver `src/server/rate-limit.ts`.
+ * `windowStart`/`windowMs` en unix ms. Sin FK: las keys son `prefijo:id`.
+ */
+export const rateLimits = sqliteTable("rate_limits", {
+  key: text().primaryKey(),
+  count: integer().notNull(),
+  windowStart: integer().notNull(),
+  windowMs: integer().notNull(),
+});
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;

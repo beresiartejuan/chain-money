@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { type FormEvent, useState, useTransition } from "react";
 import {
   FormErrorBanner,
   SubmitButton,
@@ -14,7 +14,7 @@ import {
   UNEXPECTED_AUTH_ERROR,
 } from "@/lib/ui/auth-messages";
 import { type RegisterInput, registerSchema } from "@/lib/validation/auth";
-import { register } from "@/server/auth/actions";
+import { type AuthActionResult, register } from "@/server/auth/actions";
 
 /**
  * T037 — Formulario de registro.
@@ -53,7 +53,11 @@ export function RegisterForm() {
     );
   }
 
-  async function handleSubmit(formData: FormData) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // `onSubmit` en vez de `action`: con `action`, React resetea el form
+    // nativo tras cada envío y se borraban los campos aun con error.
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     startTransition(async () => {
       const input = {
         name: String(formData.get("name") ?? ""),
@@ -74,7 +78,15 @@ export function RegisterForm() {
       }
       setErrors(INITIAL_STATE);
 
-      const result = await register(parsed.data);
+      let result: AuthActionResult;
+      try {
+        result = await register(parsed.data);
+      } catch {
+        // Red caída o 500 de la action: sin try/catch la excepción llega al
+        // error boundary y se pierde lo tipeado. Se muestra el banner genérico.
+        setErrors({ fieldErrors: {}, banner: UNEXPECTED_AUTH_ERROR });
+        return;
+      }
       if (result.ok) {
         // `register` siempre devuelve `recoveryPhrase` cuando `ok` (el tipo
         // de la action lo modela como unión por el login compartido).
@@ -106,7 +118,7 @@ export function RegisterForm() {
   return (
     <form
       className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6"
-      action={handleSubmit}
+      onSubmit={handleSubmit}
     >
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold text-fg">Crear cuenta</h2>

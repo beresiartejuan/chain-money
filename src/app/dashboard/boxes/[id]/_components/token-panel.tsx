@@ -10,8 +10,11 @@ import {
   SmallButton,
 } from "@/app/dashboard/_components/ui";
 import {
+  type CreateTokenActionResult,
   createTokenAction,
+  type ExpireTokenActionResult,
   expireTokenAction,
+  type RevokeTokenActionResult,
   revokeTokenAction,
 } from "@/server/tokens/actions";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -181,7 +184,15 @@ export function TokenPanel({
     setBanner(null);
     setPermissionError(null);
 
-    const result = await createTokenAction(boxId, selected);
+    let result: CreateTokenActionResult;
+    try {
+      result = await createTokenAction(boxId, selected);
+    } catch {
+      // Fallo de red o error inesperado: no dejar el form trabado.
+      setPending(false);
+      setBanner("No se pudo crear el token. Intentá de nuevo.");
+      return;
+    }
 
     if (result.ok) {
       setPending(false);
@@ -255,10 +266,18 @@ export function TokenPanel({
     setConfirmPending(true);
     setConfirmError(null);
 
-    const result =
-      kind === "expire"
-        ? await expireTokenAction(token.id)
-        : await revokeTokenAction(token.id);
+    let result: ExpireTokenActionResult | RevokeTokenActionResult;
+    try {
+      result =
+        kind === "expire"
+          ? await expireTokenAction(token.id)
+          : await revokeTokenAction(token.id);
+    } catch {
+      // Fallo de red o error inesperado: no dejar el diálogo trabado.
+      setConfirmPending(false);
+      setConfirmError("No se pudo completar la acción. Intentá de nuevo.");
+      return;
+    }
 
     if (result.ok) {
       setConfirmPending(false);

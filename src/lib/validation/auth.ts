@@ -14,16 +14,23 @@ const PHRASE_WORD_COUNT = 12;
 const NAME_MAX_LENGTH = 80;
 
 /**
- * Email para registro/recuperación: formato válido y ≤ 254 caracteres.
- * No se recorta a propósito: es el identificador de cuenta y el proyecto
- * decide no normalizar datos en silencio (misma postura que
- * `isSupportedCurrency` en `src/lib/currency.ts`).
+ * Email canónico para registro, login y recuperación: se recorta y pasa a
+ * minúsculas ANTES de validar el formato, así `User@X.com` y `user@x.com`
+ * son la misma cuenta. Es el único punto de normalización: los services
+ * usan el valor ya normalizado tanto para el lookup como para la key de
+ * rate limit. Límite ≤ 254 caracteres (RFC 5321) sobre el valor normalizado.
  */
 const emailSchema = z
-  .email({ error: "El email no tiene un formato válido." })
-  .max(EMAIL_MAX_LENGTH, {
-    error: `El email no puede tener más de ${EMAIL_MAX_LENGTH} caracteres.`,
-  });
+  .string({ error: "El email no tiene un formato válido." })
+  .trim()
+  .toLowerCase()
+  .pipe(
+    z
+      .email({ error: "El email no tiene un formato válido." })
+      .max(EMAIL_MAX_LENGTH, {
+        error: `El email no puede tener más de ${EMAIL_MAX_LENGTH} caracteres.`,
+      }),
+  );
 
 /**
  * Contraseña con la política compartida de `@/lib/crypto/password`
@@ -88,11 +95,7 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email: z
-    .email({ error: "El email no tiene un formato válido." })
-    .max(EMAIL_MAX_LENGTH, {
-      error: `El email no puede tener más de ${EMAIL_MAX_LENGTH} caracteres.`,
-    }),
+  email: emailSchema,
   password: z
     .string({ error: "La contraseña es obligatoria." })
     .min(1, { error: "La contraseña es obligatoria." }),

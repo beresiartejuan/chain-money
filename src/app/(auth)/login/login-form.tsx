@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { type FormEvent, useState, useTransition } from "react";
 import {
   FormErrorBanner,
   FormSuccessBanner,
@@ -20,7 +20,7 @@ import {
   UNEXPECTED_AUTH_ERROR,
 } from "@/lib/ui/auth-messages";
 import { type LoginInput, loginSchema } from "@/lib/validation/auth";
-import { login } from "@/server/auth/actions";
+import { type AuthActionResult, login } from "@/server/auth/actions";
 
 /**
  * T038 — Formulario de login.
@@ -56,7 +56,11 @@ export function LoginForm() {
 
   const nextPath = safeInternalPath(searchParams.get("next"), "/dashboard");
 
-  async function handleSubmit(formData: FormData) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // `onSubmit` en vez de `action`: con `action`, React resetea el form
+    // nativo tras cada envío y se borraban email y contraseña aun con error.
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     startTransition(async () => {
       const input = {
         email: String(formData.get("email") ?? ""),
@@ -76,7 +80,15 @@ export function LoginForm() {
       setErrors(INITIAL_STATE);
       setRecovered(false);
 
-      const result = await login(parsed.data);
+      let result: AuthActionResult;
+      try {
+        result = await login(parsed.data);
+      } catch {
+        // Red caída o 500 de la action: sin esto la excepción llega al error
+        // boundary y se pierde lo tipeado. Se muestra el banner genérico.
+        setErrors({ fieldErrors: {}, banner: UNEXPECTED_AUTH_ERROR });
+        return;
+      }
       if (result.ok) {
         router.push(nextPath);
         return;
@@ -114,7 +126,7 @@ export function LoginForm() {
   return (
     <form
       className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6"
-      action={handleSubmit}
+      onSubmit={handleSubmit}
     >
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold text-fg">Iniciar sesión</h2>

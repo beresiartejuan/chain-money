@@ -169,7 +169,7 @@ describe("redeemToken concurrente (T051)", () => {
       permissions: ["view:transactions"],
     });
 
-    resetRateLimit(redeemRateLimitKey(guest.id)); // 5 intentos simultáneos
+    await resetRateLimit(db, redeemRateLimitKey(guest.id)); // 5 intentos simultáneos
 
     const attempts = await Promise.all(
       Array.from({ length: 5 }, (_, i) =>
@@ -218,7 +218,7 @@ describe("redeemToken concurrente (T051)", () => {
     const box = await insertBox(db, owner.id);
 
     for (let round = 0; round < 3; round++) {
-      resetRateLimit(redeemRateLimitKey(guest.id));
+      await resetRateLimit(db, redeemRateLimitKey(guest.id));
       const raw = makeRawToken(`estable-${round}`);
       const tokenRow = await insertTokenRow(db, {
         boxId: box.id,
@@ -267,8 +267,8 @@ describe("redeemToken concurrente (T051)", () => {
       permissions: ["view:transactions"],
     });
 
-    resetRateLimit(redeemRateLimitKey(guestA.id));
-    resetRateLimit(redeemRateLimitKey(guestB.id));
+    await resetRateLimit(db, redeemRateLimitKey(guestA.id));
+    await resetRateLimit(db, redeemRateLimitKey(guestB.id));
 
     const attempts = await Promise.all([
       attemptRedeem(db, guestA.id, raw, 0),

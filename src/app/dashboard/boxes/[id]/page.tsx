@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { SessionExpired } from "@/app/_components/session-expired";
 import { Badge } from "@/app/dashboard/_components/ui";
-import { formatMinorUnitsDisplay } from "@/app/dashboard/_lib/currency-ui";
 import { db } from "@/db";
-import { currencyExponent } from "@/lib/currency";
 import { getCurrentUser } from "@/server/auth/session";
 import { getBox } from "@/server/boxes/service";
 import { NotFoundError } from "@/server/errors";
@@ -17,6 +16,7 @@ import {
   TRANSACTION_HISTORY_PAGE_SIZE,
 } from "@/server/transactions/history";
 import { BalanceHero } from "./_components/balance-hero";
+import { LiveBalance } from "./_components/live-balance";
 import { ResetBox } from "./_components/reset-box";
 import { type TokenListItem, TokenPanel } from "./_components/token-panel";
 import { TransactionForm } from "./_components/transaction-form";
@@ -76,14 +76,10 @@ export default async function BoxDetailPage({
 
   const user = await getCurrentUser();
   if (user === null) {
-    // El proxy ya redirige sin cookie; esto cubre sesión expirada entre el
-    // proxy y acá (mismo patrón que la page del dashboard).
+    // El proxy ya redirige sin cookie; esto cubre una cookie cuya sesión ya
+    // no existe en la DB (mismo patrón que la page del dashboard).
     return (
-      <main className="flex flex-1 items-center justify-center p-4">
-        <p className="text-sm text-muted">
-          Tu sesión expiró. Recargá la página para iniciar sesión.
-        </p>
-      </main>
+      <SessionExpired returnTo={`/dashboard/boxes/${encodeURIComponent(id)}`} />
     );
   }
 
@@ -148,13 +144,6 @@ export default async function BoxDetailPage({
     }
   }
 
-  // Con signo y miles agrupados: el balance puede ser negativo si se habilita
-  // el descubierto (`ALLOW_NEGATIVE_BALANCE`) y la page no debe romperse por eso.
-  const formattedBalance = formatMinorUnitsDisplay(
-    balanceMinor,
-    currencyExponent(box.currency),
-  );
-
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
       <div className="flex flex-col gap-8">
@@ -171,7 +160,17 @@ export default async function BoxDetailPage({
             </h1>
             {!isOwner && <Badge>Compartida</Badge>}
           </div>
-          <BalanceHero balance={formattedBalance} currency={box.currency}>
+          <BalanceHero
+            balance={
+              <LiveBalance
+                boxId={box.id}
+                currency={box.currency}
+                serverBalanceMinor={balanceMinor}
+                sync={canViewHistory}
+              />
+            }
+            currency={box.currency}
+          >
             {canReset && (
               <ResetBox
                 balanceMinor={balanceMinor}

@@ -33,9 +33,9 @@ describe("login errores genéricos (T029)", () => {
   // El service aplica rate limit por email (5/min) desde T085: el test de
   // timing hace 5+5 logins con los mismos emails, así que cada test abre con
   // la ventana limpia para no agotar el cupo ni arrastrar el contador.
-  beforeEach(() => {
-    resetRateLimit(rateLimitKey("login", EMAIL));
-    resetRateLimit(rateLimitKey("login", GHOST_EMAIL));
+  beforeEach(async () => {
+    await resetRateLimit(db, rateLimitKey("login", EMAIL));
+    await resetRateLimit(db, rateLimitKey("login", GHOST_EMAIL));
   });
 
   beforeAll(async () => {

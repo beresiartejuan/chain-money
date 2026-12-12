@@ -2,10 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { FormErrorBanner } from "@/app/(auth)/_components/form-fields";
+import {
+  FormError,
+  FormErrorBanner,
+} from "@/app/(auth)/_components/form-fields";
 import { actionFieldErrors } from "@/app/(auth)/_lib/forms";
 import { BOX_NAME_MAX_LENGTH } from "@/lib/validation/box-name";
-import { renameBoxAction } from "@/server/boxes/actions";
+import {
+  type RenameBoxActionResult,
+  renameBoxAction,
+} from "@/server/boxes/actions";
 import { Modal } from "./modal";
 import { PrimaryButton } from "./ui";
 
@@ -18,18 +24,6 @@ import { PrimaryButton } from "./ui";
  *   `forbidden` / `not_found` / `unauthorized` → banner genérico.
  * - Al éxito: `router.refresh()` re-renderiza la lista con el nuevo nombre.
  */
-
-/** Texto de error bajo un campo, en rojo, con id estable para a11y. */
-function FieldError({ id, children }: { id: string; children?: string }) {
-  if (!children) {
-    return null;
-  }
-  return (
-    <p className="text-sm text-red-400" id={id}>
-      {children}
-    </p>
-  );
-}
 
 const NAME_ERROR_ID = "rename-box-name-error";
 
@@ -71,7 +65,15 @@ export function RenameBoxDialog({
     setBanner(null);
     setFieldError(null);
 
-    const result = await renameBoxAction(boxId, String(formData.get("name")));
+    let result: RenameBoxActionResult;
+    try {
+      result = await renameBoxAction(boxId, String(formData.get("name")));
+    } catch {
+      // Fallo de red o error inesperado: no dejar el botón en "Guardando…".
+      setPending(false);
+      setBanner("No se pudo renombrar la alcancía. Intentá de nuevo.");
+      return;
+    }
 
     if (result.ok) {
       router.refresh();
@@ -123,7 +125,7 @@ export function RenameBoxDialog({
             type="text"
             value={name}
           />
-          <FieldError id={NAME_ERROR_ID}>{fieldError ?? undefined}</FieldError>
+          <FormError id={NAME_ERROR_ID}>{fieldError ?? undefined}</FormError>
         </div>
 
         <div className="flex justify-end gap-2">

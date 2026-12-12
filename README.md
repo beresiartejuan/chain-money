@@ -60,4 +60,4 @@ Abrir [http://localhost:3000](http://localhost:3000). Para más detalles de conf
 
 ## Estado del proyecto
 
-✅ **Completo** — 96/96 tareas del plan ([tasks/README.md](./tasks/README.md)): 535 tests en 55 archivos, cobertura ~98% líneas / ~95% ramas / 100% funciones (umbrales: 80/80/70, forzados en CI), lint y build en verde.
+🟢 **Funcional** — el producto está completo salvo una tarea abierta del plan ([tasks/README.md](./tasks/README.md)): T079 (verificación de la UI por permisos). T080 (caché incremental del cliente en la vista de alcancía) está conectada. 636 tests en 65 archivos, cobertura ~98% líneas / ~96% ramas / 100% funciones (umbrales: 80/80/70, forzados en CI), lint, typecheck y build en verde (`pnpm check`).

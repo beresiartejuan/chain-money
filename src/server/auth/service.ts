@@ -67,7 +67,8 @@ function isEmailUniqueViolation(error: unknown): boolean {
     const code = (current as { code?: unknown }).code;
     if (
       (code === "SQLITE_CONSTRAINT_UNIQUE" || code === "SQLITE_CONSTRAINT") &&
-      current.message.includes("UNIQUE constraint failed: users.email")
+      (current.message.includes("UNIQUE constraint failed: users.email") ||
+        current.message.includes("users_email_lower_unique"))
     ) {
       return true;
     }
@@ -212,9 +213,9 @@ export async function registerUser(
  *
  * Rate limit (T030/T083): 5 intentos por minuto por email, key
  * `login:{email}`. El check corre ANTES del lookup y la key usa la MISMA
- * normalización del email que el lookup: `loginSchema` valida el formato pero
- * NO recorta ni normaliza (postura del proyecto: no normalizar en silencio),
- * así que el email validado se usa tal cual en ambos lugares.
+ * normalización del email que el lookup: `loginSchema` recorta y pasa a
+ * minúsculas (email case-insensitive), así que el email validado se usa tal
+ * cual en ambos lugares.
  *
  * Decisión sobre el contador (ventana fija): todo intento que llega al check
  * con cupo disponible **incrementa el contador**, independientemente de que el
@@ -248,7 +249,8 @@ export async function loginUser(db: Db, input: unknown): Promise<AuthSuccess> {
   // email no exista (igual que `recoverAccount`). El intento consume cupo
   // venga o no el login; NO se resetea en éxito (el cupo se recobra solo
   // al vencer la ventana).
-  const limit = checkRateLimit(
+  const limit = await checkRateLimit(
+    db,
     rateLimitKey("login", data.email),
     RATE_LIMITS.login.limit,
     RATE_LIMITS.login.windowMs,
@@ -287,9 +289,64 @@ export type CreateSessionResult = {
 };
 
 /**
+ * Fracción de creaciones de sesión que disparan la limpieza oportunista de
+ * sesiones vencidas. Con ~5% el costo amortizado es un DELETE indexado cada
+ * ~20 logins, y la tabla no crece sin límite aunque nadie vuelva a usar sus
+ * cookies.
+ */
+export const SESSION_PURGE_SAMPLE_RATE = 0.05;
+
+/**
+ * Borra las sesiones vencidas (`expiresAt <= now`, mismo criterio que
+ * `resolveSessionUser`: vencida = no autentica) y devuelve cuántas filas
+ * borró. Usa `sessions_expires_at_idx`, así que el costo es proporcional a lo
+ * que se borra, no al tamaño de la tabla.
+ *
+ * Lanza si la DB falla: quien la llama decide si eso es fatal. Para la
+ * limpieza oportunista usar `purgeExpiredSessionsSafely`.
+ */
+export async function purgeExpiredSessions(
+  db: Db,
+  now: number,
+): Promise<number> {
+  const deleted = await db
+    .delete(sessions)
+    .where(lte(sessions.expiresAt, now))
+    .returning({ id: sessions.id });
+  return deleted.length;
+}
+
+/**
+ * Variante para la limpieza oportunista: nunca rechaza. Si el DELETE falla
+ * (p. ej. SQLITE_BUSY) loguea un warning y devuelve 0; la sesión que
+ * disparó la purga ya quedó creada y el login sigue su curso. La siguiente
+ * creación (5% de chances) reintenta.
+ */
+export async function purgeExpiredSessionsSafely(
+  db: Db,
+  now: number,
+): Promise<number> {
+  try {
+    return await purgeExpiredSessions(db, now);
+  } catch (error) {
+    console.warn(
+      "[auth] la limpieza de sesiones vencidas falló; el login no se ve afectado:",
+      error,
+    );
+    return 0;
+  }
+}
+
+/**
  * Crea una fila de sesión para `userId` y devuelve el token crudo. La DB
  * guarda el hash SHA-256 del token (id de la fila), nunca el token en claro.
  * Expira a `now + SESSION_TTL_MS` (30 días).
+ *
+ * Tras insertar la fila, con probabilidad `SESSION_PURGE_SAMPLE_RATE` dispara
+ * `purgeExpiredSessionsSafely` SIN await: el login no paga la latencia del
+ * DELETE y, si falla, no falla el login. Es el único punto de creación de
+ * sesiones (login y registro pasan por aquí), así que la purga corre siempre
+ * después de la verificación de credenciales.
  *
  * @throws Error si `userId` no existe (FK violation del insert).
  */
@@ -314,6 +371,11 @@ export async function createSessionRow(
   if (!row) {
     throw new Error("Failed to insert session");
   }
+
+  if (Math.random() < SESSION_PURGE_SAMPLE_RATE) {
+    void purgeExpiredSessionsSafely(db, now);
+  }
+
   return { token: token.token, tokenHash: token.hash, row };
 }
 

@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  generateRecoveryPhrase,
-  parseRecoveryPhrase,
-  validateRecoveryPhrase,
-} from "../recovery";
+import { generateRecoveryPhrase, parseRecoveryPhrase } from "../recovery";
 import { RECOVERY_WORDLIST } from "../recovery-words";
 
 describe("generateRecoveryPhrase", () => {
@@ -91,22 +87,5 @@ describe("parseRecoveryPhrase", () => {
     // …pero tildes no (la wordlist es ASCII): "árbol" no es "arbol".
     const accented = [...words.slice(0, 11), "árbol"].join("-");
     expect(parseRecoveryPhrase(accented)).toBeNull();
-  });
-});
-
-describe("validateRecoveryPhrase", () => {
-  it("devuelve true para frases válidas con cualquier separador", () => {
-    const words = generateRecoveryPhrase().split("-");
-    expect(validateRecoveryPhrase(words.join("-"))).toBe(true);
-    expect(validateRecoveryPhrase(words.join(" "))).toBe(true);
-    expect(validateRecoveryPhrase(words.join(" ").toUpperCase())).toBe(true);
-  });
-
-  it("devuelve false para frases inválidas", () => {
-    expect(validateRecoveryPhrase("abaco abrazo aceite")).toBe(false);
-    expect(validateRecoveryPhrase("")).toBe(false);
-    expect(
-      validateRecoveryPhrase("zzz zzz zzz zzz zzz zzz zzz zzz zzz zzz zzz zzz"),
-    ).toBe(false);
   });
 });

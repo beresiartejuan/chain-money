@@ -6,6 +6,8 @@
 chain-money
 ├── src/
 │   ├── app/                        # Frontend + Route Handlers (Next.js App Router)
+│   │   ├── _components/            # Compartidos entre segmentos: piggy-mark (isotipo),
+│   │   │                           # logout-button, session-expired
 │   │   ├── (auth)/                 # Rutas de autenticación (route group)
 │   │   │   ├── _components/        # form-fields (campos de formulario)
 │   │   │   ├── _lib/               # helpers puros de formularios (zod → errores)
@@ -19,7 +21,9 @@ chain-money
 │   │   │           └── transactions/
 │   │   │               └── route.ts  # GET sync incremental (T062–T064)
 │   │   ├── dashboard/              # Rutas privadas (proxy protege /dashboard)
-│   │   │   ├── _components/        # box-card, create-box-dialog, modal, ui…
+│   │   │   ├── layout.tsx          # Header: marca + "Mi cuenta" + "Cerrar sesión"
+│   │   │   ├── account/            # /dashboard/account: revelar frase de recuperación
+│   │   │   ├── _components/        # box-card, create-box-dialog, modal, ui, reveal-recovery-phrase…
 │   │   │   ├── _lib/               # currency-ui (formato de moneda para UI)
 │   │   │   ├── boxes/
 │   │   │   │   └── [id]/           # Detalle de alcancía
@@ -31,6 +35,8 @@ chain-money
 │   │   │   └── page.tsx            # Lista de alcancías
 │   │   ├── redeem/                 # /redeem (page + redeem-form, canje de token)
 │   │   ├── layout.tsx
+│   │   ├── error.tsx               # Error boundary (muestra solo el digest)
+│   │   ├── not-found.tsx           # 404 (inexistente y alcancía ajena, mismo texto)
 │   │   ├── page.tsx                # Landing pública (T103a, server component)
 │   │   └── globals.css             # + animación scroll-driven del libro contable
 │   ├── db/                         # Capa de datos (solo servidor)
@@ -42,6 +48,7 @@ chain-money
 │   │   ├── currency.ts             # Monedas ISO 4217 + exponentes
 │   │   ├── cursor.ts               # Cursores opacos de paginación incremental
 │   │   ├── ids.ts                  # UUIDv7
+│   │   ├── security-headers.ts      # Headers de seguridad + CSP (usado por next.config)
 │   │   ├── env.ts                  # Validación de env con zod (export `env`)
 │   │   ├── recovery.ts             # Generación/parseo de recovery phrase
 │   │   ├── recovery-words.ts       # Wordlist de 12 palabras
@@ -53,15 +60,16 @@ chain-money
 │   │       └── sync.ts             # syncBox: delta incremental + storage
 │   ├── server/                     # Backend de dominio (solo servidor)
 │   │   ├── errors.ts               # AppError + códigos estables + toFieldErrors
+│   │   ├── actions-helpers.ts      # withCurrentUser (sesión → userId, o unauthorized)
 │   │   ├── busy-retry.ts           # withBusyRetry (reintentos ante SQLITE_BUSY)
-│   │   ├── rate-limit.ts           # checkRateLimit (contador en memoria)
+│   │   ├── rate-limit.ts           # checkRateLimit (contador en tabla rate_limits)
 │   │   ├── rate-limits.ts          # Tabla RATE_LIMITS (única fuente, T083)
 │   │   ├── auth/                   # service, session, cookies, recovery,
 │   │   │                           # encryption-key + actions (Server Actions)
 │   │   ├── boxes/                  # service + actions (createBox, listBoxes…)
 │   │   ├── tokens/                 # service + actions (create/redeem/revoke…)
 │   │   ├── transactions/           # service, sync (ASC), history (DESC),
-│   │   │                           # config + actions
+│   │   │                           # balance (fórmula SQL única), config + actions
 │   │   └── permissions/            # access (resolución efectiva) + assert (gate)
 │   └── proxy.ts                    # Proxy de rutas (ex middleware, Next.js 16)
 ├── public/                         # Assets estáticos
@@ -83,11 +91,17 @@ chain-money
 - **`src/lib/`**: funciones puras, sin `next/headers` ni I/O de servidor. El
   submódulo `client/` es lo único pensado para correr en el navegador
   (caché de balance y sync incremental); el resto lo consumen server y UI.
+  **Nunca importa de `src/server/`** (ni siquiera tipos ni errores): si una
+  validación en `lib` necesita reportar errores, devuelve un resultado puro
+  (p. ej. `{ ok, fieldErrors }`) y el caller de
+  server lo convierte a `ValidationError`. Lo fuerza el override de
+  `noRestrictedImports` para `src/lib/**` en `biome.json` (corre en `pnpm lint`).
 - **`src/server/`**: lógica de dominio. Los **services** reciben la db como
   primer parámetro (tipo `LibSQLDatabase`) y **no tocan `next/headers`**:
   son testeables con una DB real y reutilizables desde actions, Route
   Handlers o jobs. Los **actions** (`"use server"`) son la capa delgada:
-  resuelven la sesión actual, llaman al service y mapean los errores de
+  resuelven la sesión actual con `withCurrentUser` (`src/server/actions-helpers.ts`:
+  sin sesión devuelve `unauthorized` sin lanzar), llaman al service y mapean los errores de
   dominio (`AppError.code`) a resultados con códigos estables para la UI.
 - **`src/db/`**: schema Drizzle + cliente (import `server-only`; nunca en
   componentes `"use client"`).
@@ -98,7 +112,24 @@ chain-money
   `proxy.ts`). Solo chequea la presencia de la cookie `cm_session`; la
   validación real de sesión la hace el server en cada action/página.
   `/` no redirige: sin sesión muestra la landing pública; con sesión lleva
-  a `/dashboard`.
+  a `/dashboard`. Sin sesión, una ruta privada redirige a
+  `/login?next=<pathname + query>` (armado con `searchParams`, así
+  `/redeem?token=abc` vuelve a `/redeem?token=abc` tras loguear). El
+  LoginForm lee `next` y lo valida con `safeInternalPath`. El `#hash` no
+  llega al server, así que no se preserva.
+- **Cookie de sesión huérfana**: si la cookie existe pero su sesión ya no
+  está en la DB (expiró, o un recovery borró todas las sesiones), el proxy
+  la deja pasar y la page no resuelve usuario. Redirigir a `/login` haría
+  loop (el proxy manda las rutas de auth al dashboard si ve la cookie) y un
+  Server Component no puede borrar cookies, así que las pages privadas
+  (`/dashboard`, detalle de alcancía, `/redeem`) renderizan
+  `<SessionExpired returnTo=…>`: su botón llama a la action `logout`
+  (idempotente, expira la cookie) y recién después navega a
+  `/login?next=…`.
+- **Sesiones vencidas**: se borran de forma lazy (al presentarse la cookie)
+  y oportunista (~5% de las creaciones de sesión, fire-and-forget, sin
+  afectar el login si falla). Política completa en
+  [`DATABASE.md`](./DATABASE.md#política-de-sesiones-vencidas).
 
 ## Permisos: módulo central
 
@@ -142,12 +173,17 @@ Detalles clave:
 - **Regla `insufficient_funds`**: un `withdraw` mayor al balance se
   rechaza; la bandera vive en `src/server/transactions/config.ts` y el
   chequeo corre dentro de la transacción de DB (sin carreras).
+- **Tope de saldo `balance_limit`**: un `deposit` que dejaría el saldo por
+  encima de `MAX_BOX_BALANCE` (`Number.MAX_SAFE_INTEGER`, en
+  `src/lib/money.ts`) se rechaza con `BalanceLimitExceededError` dentro de la
+  transacción de DB (mismo lock que el withdraw). Llega a la UI como
+  `balance_limit` (HTTP 422 en el Route Handler de sync).
 - **Reset**: es una transacción de tipo `reset` con
   `amountMinor = -(balance previo)` (así el `SUM` del balance da 0); el
   balance queda en 0 pero el historial permanece intacto.
 - **Reintentos ante `SQLITE_BUSY`**: el driver libSQL abre cada
   transacción con busy timeout 0, así que las escrituras con
-  `db.transaction` (crear alcancía, withdraw, reset, canje de token,
+  `db.transaction` (crear alcancía, deposit, withdraw, reset, canje de token,
   recovery) pasan por `withBusyRetry` (`src/server/busy-retry.ts`: 3
   intentos con backoff corto, solo ante `SQLITE_BUSY`; los errores de
   dominio nunca se reintentan).
@@ -189,8 +225,18 @@ syncBox (src/lib/client/sync.ts, corre en el navegador)
 ```
 
 Ambos módulos son puros y testeados sin navegador: el storage y el
-`fetchPage` son inyectados por quien integra (T080 conecta los adapters
-reales sobre `localStorage`).
+`fetchPage` son inyectados por quien integra. **T080** los conecta en
+`src/lib/client/box-sync.ts` (storage sobre `localStorage`, clave
+`chain-money:balance:<boxId>`; `fetchPage` sobre
+`GET /api/boxes/[boxId]/transactions`, con 400 de cursor / 404 de ancla →
+`InvalidCursorError`). El hero de la vista de alcancía
+(`boxes/[id]/_components/live-balance.tsx`) corre `syncBox` al montar y
+cada vez que cambia el balance del server (tras `router.refresh()`), solo
+con `view:transactions`: la primera vez descarga todo, después únicamente
+el delta desde el cursor. El número mostrado sigue siendo el del server
+(autoritativo); si la caché difiere se descarta, y un fallo de sync muestra
+un banner genérico. La caché guarda balance/cursor, no las filas: el
+historial visible sigue su propio service DESC.
 
 ### 4. Historial de la UI (más nueva primero)
 
@@ -288,10 +334,63 @@ Reglas:
   `SmallButton` (secundario), `GhostButton` (acción silenciosa, ej.
   "Renombrar"), `PrimaryButton`, `Badge`, `CurrencyChip` (código de moneda
   en mono) y `Kicker` (rótulo mono en mayúsculas, como en la landing).
+- `/dashboard/account` (link "Mi cuenta" en el header) usa
+  `RevealRecoveryPhrase`: confirmación explícita en modal, luego la action
+  `revealRecoveryPhrase` (sesión requerida, rate limit 3/hora, auditoría
+  server-side). La frase vive solo en `useState` y se descarta al ocultar;
+  los errores se mapean con `revealErrorMessage` (`src/lib/ui/recovery-messages.ts`).
+- El isotipo (`PiggyMark`) vive en `src/app/_components/piggy-mark.tsx` y lo
+  usan la landing, el layout `(auth)` y el header del dashboard.
 - Las cards del dashboard son clickeables enteras con el patrón *stretched
   link*: un único `<Link>` en el nombre cuyo `::after` cubre la card
   (`relative` + `after:absolute after:inset-0`); las acciones internas van
   con `relative z-10` para quedar por encima.
+
+## Headers de seguridad
+
+Todas las respuestas (páginas, estáticos, redirects del proxy y Route
+Handlers) llevan headers de seguridad. Se definen en un solo lugar:
+
+- `src/lib/security-headers.ts` — `buildSecurityHeaders({ nodeEnv })`, función
+  pura y testeada (`src/lib/__tests__/security-headers.test.ts`).
+- `next.config.ts` — `headers()` aplica `buildSecurityHeaders` a `source: "/(.*)"`.
+
+| Header | Valor |
+|---|---|
+| `Content-Security-Policy` | Ver directivas abajo. |
+| `X-Frame-Options` | `DENY` (compatibilidad; la CSP ya trae `frame-ancestors 'none'`). |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`, **solo con `NODE_ENV=production`**. |
+
+CSP (estática, sin nonces):
+
+- `default-src 'self'`, `connect-src 'self'`, `form-action 'self'`,
+  `base-uri 'self'`, `object-src 'none'`, `frame-ancestors 'none'`.
+- `script-src 'self' 'unsafe-inline'`; en desarrollo además `'unsafe-eval'`
+  (React reconstruye stacks de error con `eval`; no aplica a producción).
+- `style-src 'self' 'unsafe-inline'`: estilos inline de Next/React y Tailwind.
+- `img-src 'self' data: blob:`, `font-src 'self' data:`. Las fuentes son
+  `next/font/google`, que Next descarga y sirve desde el propio origen en build.
+
+Por qué `'unsafe-inline'` en scripts: Next inyecta scripts inline para la
+hidratación y el payload RSC. Quitarlo exige **nonces**, que obligan a
+renderizado dinámico en todas las páginas (sin prerender ni caché CDN; ver la
+guía de Next "Content Security Policy"). Hoy la app es mayormente estática, así
+que no se migra. La CSP es defensa en profundidad: la primera barrera contra
+XSS es el escapado de React; **no usar `dangerouslySetInnerHTML`** sin revisión.
+
+Al agregar un proveedor externo (analytics, un CDN de scripts, un iframe de
+pago) hay que sumar su origen a la directiva correspondiente en
+`buildContentSecurityPolicy`, y actualizar el test.
+
+Verificación rápida contra un build de producción:
+
+```bash
+pnpm build && pnpm start -p 3200
+curl -sI http://localhost:3200/ | grep -iE "content-security|x-frame|strict-transport"
+```
 
 ## Convenciones de rutas
 

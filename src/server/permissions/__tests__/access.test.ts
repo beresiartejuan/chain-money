@@ -20,9 +20,6 @@ import {
 } from "@/server/permissions/access";
 import {
   assertPermission,
-  canCreate,
-  canReset,
-  canView,
   requireBoxAccess,
 } from "@/server/permissions/assert";
 
@@ -329,6 +326,32 @@ describe("requireBoxAccess (T047)", () => {
     );
   });
 
+  it("guest con fila y permisos vacíos → NotFoundError (indistinguible del extraño)", async () => {
+    const owner = await insertUser(db, "OwnerT047i");
+    const guest = await insertUser(db, "GuestT047i");
+    const box = await insertBox(db, owner.id, "Caja guest vacío");
+    await grantAccess(db, box.id, guest.id, "[]");
+
+    await expect(requireBoxAccess(db, guest.id, box.id)).rejects.toSatisfy(
+      (error: unknown) => {
+        expect(error).toBeInstanceOf(NotFoundError);
+        expect(codeOf(error)).toBe("not_found");
+        return true;
+      },
+    );
+  });
+
+  it("guest con permisos corruptos → NotFoundError", async () => {
+    const owner = await insertUser(db, "OwnerT047j");
+    const guest = await insertUser(db, "GuestT047j");
+    const box = await insertBox(db, owner.id, "Caja guest corrupto");
+    await grantAccess(db, box.id, guest.id, "no-es-json");
+
+    await expect(requireBoxAccess(db, guest.id, box.id)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
   it("box inexistente → NotFoundError", async () => {
     const user = await insertUser(db, "OwnerT047h");
 
@@ -346,40 +369,7 @@ describe("requireBoxAccess (T047)", () => {
   });
 });
 
-describe("helpers de UI: canView / canCreate / canReset (T047)", () => {
-  it("owner pasa todo sin importar permissions", () => {
-    const access: EffectiveAccess = {
-      isOwner: true,
-      boxExists: true,
-      permissions: [],
-    };
-    expect(canView(access)).toBe(true);
-    expect(canCreate(access)).toBe(true);
-    expect(canReset(access)).toBe(true);
-  });
-
-  it("guest pasa solo con el permiso correspondiente", () => {
-    const access: EffectiveAccess = {
-      isOwner: false,
-      boxExists: true,
-      permissions: ["view:transactions", "create:transactions"],
-    };
-    expect(canView(access)).toBe(true);
-    expect(canCreate(access)).toBe(true);
-    expect(canReset(access)).toBe(false);
-  });
-
-  it("sin permisos no puede nada", () => {
-    const access: EffectiveAccess = {
-      isOwner: false,
-      boxExists: true,
-      permissions: [],
-    };
-    expect(canView(access)).toBe(false);
-    expect(canCreate(access)).toBe(false);
-    expect(canReset(access)).toBe(false);
-  });
-
+describe("seeds de box_access (T047)", () => {
   it("grantAccess inserta filas consistentes (sanity de los seeds)", async () => {
     const { db: sanityDb, migrateOnce: migrate } = createTestDb();
     await migrate();

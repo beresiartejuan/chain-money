@@ -2,13 +2,13 @@
 
 import { db } from "@/db";
 import { type Cursor, parseCursor } from "@/lib/cursor";
-import { requireCurrentUser } from "@/server/auth/session";
+import { withCurrentUser } from "@/server/actions-helpers";
 import {
+  BalanceLimitExceededError,
   type ErrorCode,
   InsufficientFundsError,
   NotFoundError,
   PermissionError,
-  UnauthorizedError,
   ValidationError,
 } from "@/server/errors";
 import {
@@ -26,7 +26,7 @@ import type { SyncTransaction } from "@/server/transactions/sync";
 
 /**
  * Server actions de transacciones (T055/T058/T059, capa delgada): resuelven
- * la sesión con `requireCurrentUser` y delegan toda la lógica (gate de
+ * la sesión con `withCurrentUser` y delegan toda la lógica (gate de
  * permisos, validación, regla de balance e insert con atribución) a
  * `service.ts` (la lectura paginada del historial, a `history.ts`).
  * Devuelven resultados tipados y serializables: los errores
@@ -58,7 +58,8 @@ export type CreateTransactionActionError =
   | { code: "not_found" }
   | { code: "forbidden" }
   | { code: "unauthorized" }
-  | { code: "insufficient_funds" };
+  | { code: "insufficient_funds" }
+  | { code: "balance_limit" };
 
 /** Unión de resultados de `createTransactionAction`. */
 export type CreateTransactionActionResult =
@@ -93,51 +94,61 @@ function toActionTransaction(transaction: {
  * usuario con sesión activa. Devuelve `{ ok: true, transaction }` o un
  * error tipado: `validation` (con `fieldErrors` por campo), `not_found`
  * (box inexistente o extraño sin relación), `forbidden` (sin
- * `create:transactions`) o `insufficient_funds` (withdraw que excede el
- * balance, T058).
+ * `create:transactions`), `insufficient_funds` (withdraw que excede el
+ * balance, T058) o `balance_limit` (deposit que superaría `MAX_BOX_BALANCE`).
  */
 export async function createTransactionAction(
   boxId: string,
   input: CreateTransactionInput,
 ): Promise<CreateTransactionActionResult> {
-  let userId: string;
-  try {
-    const user = await requireCurrentUser();
-    userId = user.id;
-  } catch (error) {
-    if (error instanceof UnauthorizedError) {
-      return { ok: false, error: { code: "unauthorized" satisfies ErrorCode } };
-    }
-    throw error;
-  }
-
-  try {
-    const transaction = await createTransactionInDb(db, userId, boxId, input);
-    return { ok: true, transaction: toActionTransaction(transaction) };
-  } catch (error) {
-    if (error instanceof ValidationError) {
-      return {
-        ok: false,
-        error: {
-          code: "validation" satisfies ErrorCode,
-          fieldErrors: error.fieldErrors,
-        },
-      };
-    }
-    if (error instanceof NotFoundError) {
-      return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
-    }
-    if (error instanceof PermissionError) {
-      return { ok: false, error: { code: "forbidden" satisfies ErrorCode } };
-    }
-    if (error instanceof InsufficientFundsError) {
-      return {
-        ok: false,
-        error: { code: "insufficient_funds" satisfies ErrorCode },
-      };
-    }
-    throw error; // errores inesperados: los redacta Next
-  }
+  return withCurrentUser(
+    async (userId): Promise<CreateTransactionActionResult> => {
+      try {
+        const transaction = await createTransactionInDb(
+          db,
+          userId,
+          boxId,
+          input,
+        );
+        return { ok: true, transaction: toActionTransaction(transaction) };
+      } catch (error) {
+        if (error instanceof ValidationError) {
+          return {
+            ok: false,
+            error: {
+              code: "validation" satisfies ErrorCode,
+              fieldErrors: error.fieldErrors,
+            },
+          };
+        }
+        if (error instanceof NotFoundError) {
+          return {
+            ok: false,
+            error: { code: "not_found" satisfies ErrorCode },
+          };
+        }
+        if (error instanceof PermissionError) {
+          return {
+            ok: false,
+            error: { code: "forbidden" satisfies ErrorCode },
+          };
+        }
+        if (error instanceof InsufficientFundsError) {
+          return {
+            ok: false,
+            error: { code: "insufficient_funds" satisfies ErrorCode },
+          };
+        }
+        if (error instanceof BalanceLimitExceededError) {
+          return {
+            ok: false,
+            error: { code: "balance_limit" satisfies ErrorCode },
+          };
+        }
+        throw error; // errores inesperados: los redacta Next
+      }
+    },
+  );
 }
 
 /** Éxito de resetBox: `reset: false` si el balance ya era 0 (no-op). */
@@ -168,29 +179,24 @@ export type ResetBoxActionResult =
 export async function resetBoxAction(
   boxId: string,
 ): Promise<ResetBoxActionResult> {
-  let userId: string;
-  try {
-    const user = await requireCurrentUser();
-    userId = user.id;
-  } catch (error) {
-    if (error instanceof UnauthorizedError) {
-      return { ok: false, error: { code: "unauthorized" satisfies ErrorCode } };
+  return withCurrentUser(async (userId): Promise<ResetBoxActionResult> => {
+    try {
+      const result: ResetBoxResult = await resetBoxInDb(db, userId, boxId);
+      return {
+        ok: true,
+        reset: result.reset,
+        balanceMinor: result.balanceMinor,
+      };
+    } catch (error) {
+      if (error instanceof NotFoundError) {
+        return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
+      }
+      if (error instanceof PermissionError) {
+        return { ok: false, error: { code: "forbidden" satisfies ErrorCode } };
+      }
+      throw error; // errores inesperados: los redacta Next
     }
-    throw error;
-  }
-
-  try {
-    const result: ResetBoxResult = await resetBoxInDb(db, userId, boxId);
-    return { ok: true, reset: result.reset, balanceMinor: result.balanceMinor };
-  } catch (error) {
-    if (error instanceof NotFoundError) {
-      return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
-    }
-    if (error instanceof PermissionError) {
-      return { ok: false, error: { code: "forbidden" satisfies ErrorCode } };
-    }
-    throw error; // errores inesperados: los redacta Next
-  }
+  });
 }
 
 /** Éxito de una página del historial (más nueva primero). */
@@ -235,67 +241,68 @@ export async function loadTransactionHistoryAction(
   boxId: string,
   cursor: string | null,
 ): Promise<LoadTransactionHistoryActionResult> {
-  let userId: string;
-  try {
-    const user = await requireCurrentUser();
-    userId = user.id;
-  } catch (error) {
-    if (error instanceof UnauthorizedError) {
-      return { ok: false, error: { code: "unauthorized" satisfies ErrorCode } };
-    }
-    throw error;
-  }
+  return withCurrentUser(
+    async (userId): Promise<LoadTransactionHistoryActionResult> => {
+      // Los argumentos de una action llegan del cliente: el cursor se trata
+      // como no confiable (`parseCursor` nunca lanza; `null` = inválido).
+      let before: Cursor | undefined;
+      if (cursor !== null) {
+        const parsed = typeof cursor === "string" ? parseCursor(cursor) : null;
+        if (parsed === null) {
+          return {
+            ok: false,
+            error: {
+              code: "validation" satisfies ErrorCode,
+              fieldErrors: {
+                cursor: ["El cursor del historial no es válido."],
+              },
+            },
+          };
+        }
+        before = parsed;
+      }
 
-  // Los argumentos de una action llegan del cliente: el cursor se trata
-  // como no confiable (`parseCursor` nunca lanza; `null` = inválido).
-  let before: Cursor | undefined;
-  if (cursor !== null) {
-    const parsed = typeof cursor === "string" ? parseCursor(cursor) : null;
-    if (parsed === null) {
-      return {
-        ok: false,
-        error: {
-          code: "validation" satisfies ErrorCode,
-          fieldErrors: { cursor: ["El cursor del historial no es válido."] },
-        },
-      };
-    }
-    before = parsed;
-  }
-
-  try {
-    const page = await getTransactionHistoryPage(db, userId, boxId, {
-      before,
-      limit: TRANSACTION_HISTORY_PAGE_SIZE,
-    });
-    const authorNames = await resolveAuthorNames(
-      db,
-      page.transactions.map((tx) => tx.createdBy),
-      userId,
-    );
-    return {
-      ok: true,
-      transactions: page.transactions,
-      nextCursor: page.nextCursor,
-      hasMore: page.hasMore,
-      authorNames,
-    };
-  } catch (error) {
-    if (error instanceof ValidationError) {
-      return {
-        ok: false,
-        error: {
-          code: "validation" satisfies ErrorCode,
-          fieldErrors: error.fieldErrors,
-        },
-      };
-    }
-    if (error instanceof NotFoundError) {
-      return { ok: false, error: { code: "not_found" satisfies ErrorCode } };
-    }
-    if (error instanceof PermissionError) {
-      return { ok: false, error: { code: "forbidden" satisfies ErrorCode } };
-    }
-    throw error; // errores inesperados: los redacta Next
-  }
+      try {
+        const page = await getTransactionHistoryPage(db, userId, boxId, {
+          before,
+          limit: TRANSACTION_HISTORY_PAGE_SIZE,
+        });
+        const authorNames = await resolveAuthorNames(
+          db,
+          page.transactions.map((tx) => tx.createdBy),
+          userId,
+        );
+        return {
+          ok: true,
+          transactions: page.transactions,
+          nextCursor: page.nextCursor,
+          hasMore: page.hasMore,
+          authorNames,
+        };
+      } catch (error) {
+        if (error instanceof ValidationError) {
+          return {
+            ok: false,
+            error: {
+              code: "validation" satisfies ErrorCode,
+              fieldErrors: error.fieldErrors,
+            },
+          };
+        }
+        if (error instanceof NotFoundError) {
+          return {
+            ok: false,
+            error: { code: "not_found" satisfies ErrorCode },
+          };
+        }
+        if (error instanceof PermissionError) {
+          return {
+            ok: false,
+            error: { code: "forbidden" satisfies ErrorCode },
+          };
+        }
+        throw error; // errores inesperados: los redacta Next
+      }
+    },
+  );
 }

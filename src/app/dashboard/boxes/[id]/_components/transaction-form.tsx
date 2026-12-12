@@ -6,12 +6,16 @@ import { FormErrorBanner } from "@/app/(auth)/_components/form-fields";
 import { actionFieldErrors, zodFieldErrors } from "@/app/(auth)/_lib/forms";
 import { Card, PrimaryButton } from "@/app/dashboard/_components/ui";
 import { currencyExponent } from "@/lib/currency";
+import { formatFromMinorUnits, MAX_BOX_BALANCE } from "@/lib/money";
 import {
   COUNTERPARTY_MAX_LENGTH,
   NOTE_MAX_LENGTH,
   transactionSchema,
 } from "@/lib/validation/transaction";
-import { createTransactionAction } from "@/server/transactions/actions";
+import {
+  type CreateTransactionActionResult,
+  createTransactionAction,
+} from "@/server/transactions/actions";
 
 /**
  * T073 — Formulario de transacción (deposit/withdraw) en la vista detalle.
@@ -23,7 +27,8 @@ import { createTransactionAction } from "@/server/transactions/actions";
  *   así el mensaje es exactamente el que devolvería el server (mismo
  *   schema compartido, T056).
  * - Errores server reflejados: `validation` → fieldErrors por campo;
- *   `insufficient_funds` → banner de saldo; `unauthorized`/`not_found`/
+ *   `insufficient_funds` → banner de saldo; `balance_limit` → banner con el
+ *   saldo máximo; `unauthorized`/`not_found`/
  *   `forbidden` → banners específicos (la sesión o los permisos cambiaron).
  * - Al éxito: `router.refresh()` recarga la page server con el balance y
  *   el historial actualizados; los campos se limpian para el siguiente
@@ -34,6 +39,8 @@ import { createTransactionAction } from "@/server/transactions/actions";
  */
 
 type MovementType = "deposit" | "withdraw";
+
+const GENERIC_ERROR = "No se pudo registrar el movimiento. Intentá de nuevo.";
 
 /** Errores por campo del form (el schema solo valida estos tres). */
 type FormFieldErrors = Partial<
@@ -144,7 +151,16 @@ export function TransactionForm({
     setBanner(null);
     setFieldErrors({});
 
-    const result = await createTransactionAction(boxId, input);
+    let result: CreateTransactionActionResult;
+    try {
+      result = await createTransactionAction(boxId, input);
+    } catch {
+      // Fallo de red o error inesperado: no dejar el form trabado (lo
+      // tipeado se conserva para reintentar).
+      setPending(false);
+      setBanner(GENERIC_ERROR);
+      return;
+    }
 
     if (result.ok) {
       setPending(false);
@@ -165,6 +181,12 @@ export function TransactionForm({
       setBanner("Saldo insuficiente: el balance no alcanza para este retiro.");
       return;
     }
+    if (result.error.code === "balance_limit") {
+      setBanner(
+        `Este depósito superaría el saldo máximo de la alcancía (${formatFromMinorUnits(MAX_BOX_BALANCE, exponent)} ${currency}). Reducí el monto.`,
+      );
+      return;
+    }
     if (result.error.code === "unauthorized") {
       setBanner("Tu sesión expiró. Recargá la página e iniciá sesión.");
       return;
@@ -181,7 +203,7 @@ export function TransactionForm({
       );
       return;
     }
-    setBanner("No se pudo registrar el movimiento. Intentá de nuevo.");
+    setBanner(GENERIC_ERROR);
   }
 
   return (

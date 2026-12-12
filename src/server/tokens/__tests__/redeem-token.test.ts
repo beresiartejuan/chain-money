@@ -130,7 +130,7 @@ describe("redeemToken (T050)", () => {
     await migrateOnce();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     // El rate limit vive en un Map global al proceso, pero cada test usa
     // users con ids únicos (UUIDv7 + email aleatorio): ninguna key
     // `redeem:{userId}` se repite entre tests, así que el aislamiento ya
@@ -327,7 +327,7 @@ describe("redeemToken (T050)", () => {
   it(`rate limit: ${REDEEM_RATE_LIMIT} intentos OK y el 11mo → RateLimitError (key redeem:{userId})`, async () => {
     const guest = await insertUser(db, `guest6-${Math.random()}@example.com`);
     const key = redeemRateLimitKey(guest.id);
-    resetRateLimit(key); // ventana limpia para este test
+    await resetRateLimit(db, key); // ventana limpia para este test
 
     // 10 intentos: consume cupo (fallan con TokenInvalidError, pero cuentan).
     for (let i = 0; i < REDEEM_RATE_LIMIT; i += 1) {
@@ -355,14 +355,14 @@ describe("redeemToken (T050)", () => {
       TokenInvalidError,
     ); // no RateLimitError
 
-    resetRateLimit(key);
+    await resetRateLimit(db, key);
   });
 
   it("los intentos exitosos también consumen cupo del rate limit", async () => {
     const owner = await insertUser(db, `owner8-${Math.random()}@example.com`);
     const guest = await insertUser(db, `guest8-${Math.random()}@example.com`);
     const box = await insertBox(db, owner.id);
-    resetRateLimit(redeemRateLimitKey(guest.id));
+    await resetRateLimit(db, redeemRateLimitKey(guest.id));
 
     // 10 canjes exitosos.
     for (let i = 0; i < REDEEM_RATE_LIMIT; i += 1) {
@@ -391,7 +391,7 @@ describe("redeemToken (T050)", () => {
     await expect(redeemToken(db, guest.id, raw11)).rejects.toBeInstanceOf(
       RateLimitError,
     );
-    resetRateLimit(redeemRateLimitKey(guest.id));
+    await resetRateLimit(db, redeemRateLimitKey(guest.id));
   });
 
   it("cierra la db temporal", () => {

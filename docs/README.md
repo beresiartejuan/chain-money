@@ -37,7 +37,7 @@ pnpm dev
 ## Convenciones básicas
 
 - Gestor de paquetes: **pnpm**.
-- Formateo/lint: **Biome** (`pnpm lint`, `pnpm format`).
+- Formateo/lint: **Biome** (`pnpm lint`, `pnpm lint:fix`, `pnpm format`); verificación completa con `pnpm check`.
 - Import paths: usa `@/*` para referirse a `./src/*`.
 - No commitear archivos de entorno (`.env*`).
 - Toda la base de datos vive en `src/db/`: schema, cliente y consultas servidor.

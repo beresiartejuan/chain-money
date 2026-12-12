@@ -5,11 +5,11 @@ Stack recomendado en la guía oficial de Drizzle para [Turso new database](https
 ## Dependencias
 
 ```bash
-pnpm add drizzle-orm@rc @libsql/client dotenv server-only
-pnpm add -D drizzle-kit@rc tsx
+pnpm add drizzle-orm@rc @libsql/client server-only
+pnpm add -D drizzle-kit@rc dotenv
 ```
 
-> Nota: `drizzle-orm@rc` y `drizzle-kit@rc` son la versión recomendada por la guía oficial en el momento del setup.
+> Nota: `drizzle-orm@rc` y `drizzle-kit@rc` son la versión recomendada por la guía oficial en el momento del setup. `dotenv` es dev: solo lo usa `drizzle.config.ts` (corre fuera de Next); la app no lo necesita porque Next carga `.env*` por su cuenta.
 
 ## Archivos
 
@@ -72,37 +72,53 @@ test y borradas al terminar (ver [Tests de esquema](#tests-de-esquema-db-real)).
 
 ```ts
 import "server-only";
-import "dotenv/config";
 import { drizzle } from "drizzle-orm/libsql";
-
-const databaseUrl = process.env.TURSO_DATABASE_URL;
-if (!databaseUrl) {
-  throw new Error("Missing TURSO_DATABASE_URL environment variable");
-}
+import { env } from "@/lib/env";
 
 export const db = drizzle({
   connection: {
-    url: databaseUrl,
-    authToken: process.env.TURSO_AUTH_TOKEN || undefined,
+    url: env.tursoDatabaseUrl,
+    authToken: env.tursoAuthToken,
   },
 });
 ```
+
+Las credenciales salen de `env` (`src/lib/env.ts`, validado con zod): una
+variable faltante o inválida falla al importar con un mensaje que la nombra.
 
 El import `server-only` fuerza un error de build si el cliente se importa accidentalmente en un componente de cliente.
 
 ## Esquema
 
 La definición real vive en `src/db/schema.ts` (con tipos inferidos exportados
-en el mismo archivo). Tablas finales (6):
+en el mismo archivo). Tablas finales (7, con `rate_limits`):
 
-- `users`: `id` (text PK, UUIDv7 generado por la app), `email` (text unique not null), `passwordHash`, `name`, `recoveryPhraseEncrypted` (nullable), `recoveryPhraseHash` (nullable), `createdAt`/`updatedAt` (int, unix ms).
-- `sessions`: `id` (text PK, hash SHA-256 del token de sesión, nunca el token en claro), `userId` (FK → `users.id`, ON DELETE CASCADE), `expiresAt` (int ms), `createdAt`. Índice en `userId`.
+- `users`: `id` (text PK, UUIDv7 generado por la app), `email` (text unique not null, siempre en minúsculas; índice único adicional `users_email_lower_unique` sobre `lower(email)`), `passwordHash`, `name`, `recoveryPhraseEncrypted` (nullable), `recoveryPhraseHash` (nullable), `createdAt`/`updatedAt` (int, unix ms).
+- `sessions`: `id` (text PK, hash SHA-256 del token de sesión, nunca el token en claro), `userId` (FK → `users.id`, ON DELETE CASCADE), `expiresAt` (int ms), `createdAt`. Índices en `userId` (`sessions_user_id_idx`) y en `expiresAt` (`sessions_expires_at_idx`, para la limpieza de vencidas; ver [Política de sesiones vencidas](#política-de-sesiones-vencidas)).
 - `savings_boxes`: `id` (text PK, UUIDv7), `ownerId` (FK → `users.id`, ON DELETE CASCADE), `name`, `currency` (fija por alcancía), `createdAt`/`updatedAt`. Índice en `ownerId`. El límite de 5 alcancías por usuario es lógica de acción, no constraint de DB.
 - `box_tokens`: `id` (text PK), `boxId` (FK → `savings_boxes.id`, ON DELETE CASCADE), `tokenHash` (unique; solo se persiste el hash, nunca el token crudo), `tokenPrefix` (8 chars, identificador no secreto para UI/logs), `permissions` (JSON string[]), `status` (`active` | `expired` | `redeemed`), `createdBy` (FK → `users.id`), `createdAt`, `redeemedAt` (nullable), `redeemedBy` (FK nullable → `users.id`). Índice en `boxId`.
 - `box_access`: acceso otorgado tras canjear un token. `id` (text PK), `boxId` (FK → `savings_boxes.id`, ON DELETE CASCADE), `userId` (FK → `users.id`, ON DELETE CASCADE), `tokenId` (FK **NOT NULL sin ON DELETE** → `box_tokens.id`), `permissions` (JSON string[]), `createdAt`. Unique en `(boxId, userId)`: un usuario tiene como máximo un acceso por alcancía; un nuevo canje **actualiza** permisos (unión de permisos) y apunta `tokenId` al token recién canjeado en lugar de crear otra fila. La FK a `box_tokens` es deliberadamente restrictiva: no se puede borrar un token canjeado sin romper la trazabilidad (ver [`PRODUCT.md`](./PRODUCT.md), decisión de tokens).
 - `transactions`: `id` (text PK, UUIDv7), `boxId` (FK **restrictiva, sin ON DELETE** → `savings_boxes.id`: borrar una alcancía no borra su historial), `type` (`deposit` | `withdraw` | `reset`), `amountMinor` (int, unidades menores de la moneda; en `reset` vale `-(balance previo)`, así el `SUM` del balance da 0), `counterparty` (nullable), `note` (text, máx. 150 chars), `createdBy` (FK → `users.id`), `createdAt`. Índice en `(boxId, createdAt, id)` que sostiene el orden del delta incremental. Tabla **inmutable**: triggers rechazan UPDATE/DELETE (ver abajo) y no tiene `updatedAt`.
+- `rate_limits`: contadores del rate limit compartidos entre instancias. `key` (text PK, `prefijo:identificador`), `count`, `windowStart` y `windowMs` (int, ms). Una fila por key; se actualiza con un upsert atómico y las ventanas vencidas se borran de forma oportunista (ver `src/server/rate-limit.ts`). Migración `20261212233419_rate_limits` (generada, aplicar con `pnpm db:migrate` en cada entorno).
 
 Las columnas `createdAt`/`updatedAt` usan `$defaultFn` de Drizzle (default a nivel ORM, no de DB): la base no tiene `DEFAULT` y la app asigna `Date.now()`.
+
+## Política de sesiones vencidas
+
+Una sesión vence cuando `expiresAt <= now` (30 días desde el login). Una sesión vencida **no autentica** (`resolveSessionUser` filtra por `expiresAt > now`), pero la fila tiene que salir de la tabla por alguna vía; hay tres:
+
+1. **Lazy, por cookie**: si alguien presenta una cookie vencida, `resolveSessionUser` borra esa fila.
+2. **Oportunista, al crear sesión**: `createSessionRow` (`src/server/auth/service.ts`, único punto de creación: login y registro) dispara `purgeExpiredSessionsSafely` con probabilidad `SESSION_PURGE_SAMPLE_RATE` (5%). La purga hace un `DELETE ... WHERE expiresAt <= now` que usa `sessions_expires_at_idx`, así que cuesta lo que borra, no el tamaño de la tabla.
+3. **Logout / recovery**: `logout` borra la fila propia; recovery borra todas las sesiones del usuario.
+
+Reglas de la purga oportunista:
+
+- **No suma latencia**: corre fire-and-forget (sin `await`) después de insertar la sesión nueva. El login nunca espera al DELETE.
+- **No suma riesgo**: `purgeExpiredSessionsSafely` captura cualquier error, lo loguea con `console.warn` y devuelve 0. Un fallo (p. ej. `SQLITE_BUSY`) no afecta la sesión recién creada ni el login/registro; la próxima creación reintenta.
+- **Best effort**: en un runtime serverless el proceso puede congelarse antes de que el DELETE termine. Es aceptable porque la limpieza es idempotente y se repite con cada muestreo; no es una garantía de que la tabla quede vacía de vencidas en un instante dado.
+- Si en el futuro hiciera falta una garantía fuerte (o la tabla creciera de forma notable), el siguiente paso sería un job programado; hoy no hace falta.
+
+Migración del índice: `drizzle/20261212234236_sessions_expires_at_idx` (`CREATE INDEX sessions_expires_at_idx ON sessions (expiresAt)`). Aplicar con `pnpm db:migrate` en cada entorno; no se aplicó a ninguna DB real desde este cambio.
 
 ## Triggers de inmutabilidad (SQL custom)
 
@@ -176,6 +192,34 @@ Las migraciones viven en `drizzle/<timestamp>_<nombre>/` con `migration.sql`
 + `snapshot.json`. El orden de aplicación es lexicográfico por nombre de
 carpeta (timestamp primero). Ver [Triggers de inmutabilidad](#triggers-de-inmutabilidad-sql-custom)
 para el flujo de migraciones custom.
+
+## Emails case-insensitive (migración `*_email_lowercase`)
+
+Decisión vigente: el email es case-insensitive. Reemplaza la decisión
+anterior de "no normalizar" (`User@x.com` y `user@x.com` eran cuentas
+distintas): era una trampa de usabilidad (login fallido por una mayúscula
+del teclado móvil, cuentas duplicadas). `emailSchema` en
+`src/lib/validation/auth.ts` aplica `trim` + `toLowerCase` y es el único
+punto de normalización para registro, login y recuperación (lookups y keys
+de rate limit usan el valor ya normalizado).
+
+La migración `drizzle/<ts>_email_lowercase/migration.sql` hace
+`UPDATE users SET email = lower(trim(email))` y crea el índice único
+`users_email_lower_unique` sobre `lower(email)`. Nunca borra ni fusiona
+cuentas: si dos cuentas solo difieren en mayúsculas, el UPDATE falla por el
+UNIQUE de `users.email`, la migración se revierte entera y no queda nada a
+medias (verificado con una DB local).
+
+Procedimiento para producción (el owner, antes de migrar):
+
+1. Hacer backup/branch de la DB de Turso.
+2. Detectar colisiones:
+   `SELECT lower(trim(email)) e, count(*) n, group_concat(id) ids FROM users GROUP BY e HAVING n > 1;`
+3. Si hay filas: resolver a mano (decidir cuál cuenta conservar; no hay
+   fusión automática). Ninguna migración debe correr hasta que devuelva 0 filas.
+4. Aplicar con `pnpm db:migrate` (con credenciales de prod, a mano).
+5. Desplegar el código nuevo (antes o después es seguro: el código nuevo
+   consulta en minúsculas y la migración deja todo en minúsculas).
 
 ## Reglas
 

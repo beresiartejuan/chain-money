@@ -169,6 +169,27 @@ describe("createBox (T041/T042)", () => {
     });
   });
 
+  it("input no confiable de la action (tipos incorrectos) → ValidationError, nunca TypeError", async () => {
+    const owner = await insertUser(db);
+    // Las Server Actions son endpoints públicos: el cliente puede mandar
+    // cualquier cosa, no solo lo que permite el tipo `CreateBoxInput`.
+    const malformed: unknown[] = [
+      null,
+      "no es un objeto",
+      {},
+      { name: 42, currency: "USD" },
+      { name: "Válido", currency: ["USD"] },
+      { name: null, currency: null },
+    ];
+
+    for (const input of malformed) {
+      await expect(
+        createBox(db, owner.id, input as never),
+      ).rejects.toBeInstanceOf(ValidationError);
+    }
+    await expect(countBoxes(db, owner.id)).resolves.toBe(0);
+  });
+
   it("no inserta nada si la validación falla", async () => {
     const owner = await insertUser(db);
 

@@ -29,7 +29,7 @@ Este proyecto usa **Next.js 16.x**. Las APIs, convenciones y estructura de archi
 
 ## 5. Estilo y formato
 
-- Usar **Biome** (`pnpm lint`, `pnpm format`).
+- Usar **Biome** (`pnpm lint`, `pnpm lint:fix`); antes de commitear, `pnpm check` (lint + typecheck + tests). Reglas estrictas en `biome.json` (ver [`DEVELOPMENT.md`](./DEVELOPMENT.md#lint-biome)): sin `console.log` (usar `console.info`/`warn`/`error`), sin `!`, sin `any`, `import type`, bloques `{}` siempre.
 - Preferir `function` nombradas y tipos explícitos.
 - Seguir el estilo existente; no reescribir lógica de tests salvo para adaptar cambios de interfaz.
 

@@ -50,7 +50,7 @@ describe("recoverAccount (T035)", () => {
       key,
     );
     registeredPhrase = recoveryPhrase;
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
   });
 
   it("reset exitoso: login con el password nuevo funciona y el viejo falla", async () => {
@@ -84,7 +84,7 @@ describe("recoverAccount (T035)", () => {
 
     // La frase NO cambia en recovery (decisión: la frase es estable).
     expect(stored[0]?.recoveryPhraseHash).toBeTruthy();
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
   });
 
   it("todas las sesiones previas quedan muertas (resolveSessionUser → null)", async () => {
@@ -118,7 +118,7 @@ describe("recoverAccount (T035)", () => {
       .from(sessions)
       .where(eq(sessions.userId, userId));
     expect(remaining).toHaveLength(0);
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
   });
 
   it("frase incorrecta → InvalidCredentialsError (y no cambia el password)", async () => {
@@ -148,7 +148,7 @@ describe("recoverAccount (T035)", () => {
       password: NEW_PASSWORD,
     });
     expect(user.email).toBe(EMAIL);
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
   });
 
   it("frase bien formada (12 palabras de la wordlist) pero incorrecta → InvalidCredentialsError", async () => {
@@ -165,7 +165,7 @@ describe("recoverAccount (T035)", () => {
       }),
     ).rejects.toBeInstanceOf(InvalidCredentialsError);
 
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
   });
 
   it("email inexistente → el MISMO error genérico que frase incorrecta", async () => {
@@ -189,7 +189,7 @@ describe("recoverAccount (T035)", () => {
     expect((ghostError as InvalidCredentialsError).message).toBe(
       (wrongPhraseError as InvalidCredentialsError).message,
     );
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
   });
 
   it("cuenta sin frase guardada (pre-T033) → mismo error genérico", async () => {
@@ -207,7 +207,7 @@ describe("recoverAccount (T035)", () => {
       .update(users)
       .set({ recoveryPhraseEncrypted: null, recoveryPhraseHash: null })
       .where(eq(users.id, user.id));
-    resetRateLimit(`recover:${noPhraseEmail}`);
+    await resetRateLimit(db, `recover:${noPhraseEmail}`);
 
     await expect(
       recoverAccount(db, {
@@ -223,7 +223,7 @@ describe("recoverAccount (T035)", () => {
         newPassword: NEW_PASSWORD,
       }),
     ).rejects.toMatchObject({ code: "invalid_credentials" });
-    resetRateLimit(`recover:${noPhraseEmail}`);
+    await resetRateLimit(db, `recover:${noPhraseEmail}`);
   });
 
   it("entrada inválida → ValidationError con fieldErrors por campo", async () => {
@@ -254,7 +254,7 @@ describe("recoverAccount (T035)", () => {
       expect(Object.keys(validation.fieldErrors)).toContain("phrase");
     }
     // La validación falla antes del rate limit: no consume cupo.
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
   });
 
   /** Helper: resuelve la sesión como lo haría `getCurrentUser`. */

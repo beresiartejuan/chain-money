@@ -17,8 +17,8 @@ export function BalanceHero({
   currency,
   children,
 }: {
-  /** Balance ya formateado para mostrar. */
-  balance: string;
+  /** Balance ya formateado, o un nodo que lo renderiza (`LiveBalance`, T080). */
+  balance: ReactNode;
   currency: string;
   /** Acciones del pie (ej. `ResetBox`); opcional. */
   children?: ReactNode;
@@ -33,9 +33,13 @@ export function BalanceHero({
         <CurrencyChip>{currency}</CurrencyChip>
       </div>
 
-      <p className="break-words font-mono text-4xl font-semibold tabular-nums text-fg sm:text-5xl">
-        {balance}
-      </p>
+      {typeof balance === "string" ? (
+        <p className="break-words font-mono text-4xl font-semibold tabular-nums text-fg sm:text-5xl">
+          {balance}
+        </p>
+      ) : (
+        balance
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-rowline pt-4">
         <p className="text-xs text-faint">

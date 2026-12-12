@@ -23,7 +23,8 @@ export type ErrorCode =
   | "token_already_redeemed"
   | "token_expired"
   | "own_box_redeem"
-  | "insufficient_funds";
+  | "insufficient_funds"
+  | "balance_limit";
 
 /** Base de los errores de dominio: todos llevan un `code` estable. */
 export class AppError extends Error {
@@ -76,7 +77,9 @@ export function toFieldErrors(error: ZodLikeError): Record<string, string[]> {
   const fieldErrors: Record<string, string[]> = {};
   for (const issue of error.issues) {
     const field = String(issue.path[0] ?? "");
-    if (field === "") continue;
+    if (field === "") {
+      continue;
+    }
     const messages = fieldErrors[field] ?? [];
     messages.push(issue.message);
     fieldErrors[field] = messages;
@@ -216,5 +219,20 @@ export class InsufficientFundsError extends AppError {
     message = "El balance de la alcancía no alcanza para este retiro.",
   ) {
     super("insufficient_funds", message);
+  }
+}
+
+/**
+ * Un depósito dejaría el balance de la alcancía por encima de
+ * `MAX_BOX_BALANCE` (`src/lib/money.ts`). Se lanza DENTRO de la transacción de
+ * DB, igual que `InsufficientFundsError`: el rollback deja el historial
+ * intacto y el depósito rechazado nunca se inserta, incluso con requests
+ * simultáneos.
+ */
+export class BalanceLimitExceededError extends AppError {
+  constructor(
+    message = "Este depósito superaría el saldo máximo permitido para la alcancía.",
+  ) {
+    super("balance_limit", message);
   }
 }

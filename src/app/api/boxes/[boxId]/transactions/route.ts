@@ -72,6 +72,7 @@ const ERROR_STATUS: Record<ErrorCode, number> = {
   token_expired: 410,
   own_box_redeem: 409,
   insufficient_funds: 422,
+  balance_limit: 422,
 };
 
 /** Respuesta de error JSON: `{ error: { code, ... } }`, códigos estables. */

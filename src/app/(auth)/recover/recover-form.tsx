@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { type FormEvent, useState, useTransition } from "react";
 import {
   FormErrorBanner,
   SubmitButton,
@@ -19,7 +19,10 @@ import {
   UNEXPECTED_AUTH_ERROR,
 } from "@/lib/ui/auth-messages";
 import { type RecoverInput, recoverSchema } from "@/lib/validation/auth";
-import { recoverAccount } from "@/server/auth/recovery-actions";
+import {
+  type RecoverAccountActionResult,
+  recoverAccount,
+} from "@/server/auth/recovery-actions";
 
 /**
  * T039 — Formulario de recuperación de cuenta (sin email).
@@ -53,7 +56,11 @@ export function RecoverForm() {
   const [errors, setErrors] = useState<RecoverFormState>(INITIAL_STATE);
   const [showPassword, setShowPassword] = useState(false);
 
-  async function handleSubmit(formData: FormData) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // `onSubmit` en vez de `action`: con `action`, React resetea el form
+    // nativo tras cada envío y se borraban los campos aun con error.
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     startTransition(async () => {
       const input = {
         email: String(formData.get("email") ?? ""),
@@ -77,7 +84,15 @@ export function RecoverForm() {
       }
       setErrors(INITIAL_STATE);
 
-      const result = await recoverAccount(parsed.data);
+      let result: RecoverAccountActionResult;
+      try {
+        result = await recoverAccount(parsed.data);
+      } catch {
+        // Red caída o 500 de la action: sin try/catch la excepción llega al
+        // error boundary y se pierde lo tipeado. Se muestra el banner genérico.
+        setErrors({ fieldErrors: {}, banner: UNEXPECTED_AUTH_ERROR });
+        return;
+      }
       if (result.ok) {
         router.push("/login?recovered=1");
         return;
@@ -112,7 +127,7 @@ export function RecoverForm() {
   return (
     <form
       className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6"
-      action={handleSubmit}
+      onSubmit={handleSubmit}
     >
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold text-fg">Recuperar cuenta</h2>

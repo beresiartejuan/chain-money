@@ -106,6 +106,26 @@ describe("auth service", () => {
       expect(session.id).not.toContain("-"); // no es un UUID, es el hash
     });
 
+    it("trata emails que solo difieren en mayúsculas como la misma cuenta", async () => {
+      const { user } = await registerUser(
+        db,
+        { ...VALID_REGISTER, email: "case@example.com" },
+        TEST_KEY,
+      );
+      await expect(
+        registerUser(
+          db,
+          { ...VALID_REGISTER, email: "  Case@Example.com " },
+          TEST_KEY,
+        ),
+      ).rejects.toBeInstanceOf(EmailTakenError);
+      const login = await loginUser(db, {
+        email: "CASE@example.com",
+        password: VALID_REGISTER.password,
+      });
+      expect(login.user.id).toBe(user.id);
+    });
+
     it("rechaza email duplicado con EmailTakenError y sin crear sesión", async () => {
       await registerUser(
         db,
@@ -199,8 +219,8 @@ describe("auth service", () => {
     // con una ventana limpia para no arrastrar el contador entre tests.
     const LOGIN_EMAIL = "login@example.com";
 
-    beforeEach(() => {
-      resetRateLimit(rateLimitKey("login", LOGIN_EMAIL));
+    beforeEach(async () => {
+      await resetRateLimit(db, rateLimitKey("login", LOGIN_EMAIL));
     });
 
     beforeAll(async () => {

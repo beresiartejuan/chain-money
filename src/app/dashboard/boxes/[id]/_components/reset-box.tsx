@@ -7,7 +7,10 @@ import { Modal } from "@/app/dashboard/_components/modal";
 import { SmallButton } from "@/app/dashboard/_components/ui";
 import { formatMinorUnitsDisplay } from "@/app/dashboard/_lib/currency-ui";
 import { currencyExponent } from "@/lib/currency";
-import { resetBoxAction } from "@/server/transactions/actions";
+import {
+  type ResetBoxActionResult,
+  resetBoxAction,
+} from "@/server/transactions/actions";
 
 /**
  * T075 — Botón "Reset" con confirmación (solo con `reset:box`; la page
@@ -54,7 +57,15 @@ export function ResetBox({
     setPending(true);
     setBanner(null);
 
-    const result = await resetBoxAction(boxId);
+    let result: ResetBoxActionResult;
+    try {
+      result = await resetBoxAction(boxId);
+    } catch {
+      // Fallo de red o error inesperado: no dejar el modal trabado.
+      setPending(false);
+      setBanner("No se pudo resetear la alcancía. Intentá de nuevo.");
+      return;
+    }
 
     if (result.ok) {
       setPending(false);

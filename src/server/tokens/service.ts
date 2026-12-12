@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import {
   type BoxToken,
@@ -200,7 +200,8 @@ export async function redeemToken(
   userId: string,
   rawToken: string,
 ): Promise<RedeemTokenResult> {
-  const limit = checkRateLimit(
+  const limit = await checkRateLimit(
+    db,
     redeemRateLimitKey(userId),
     REDEEM_RATE_LIMIT,
     REDEEM_RATE_WINDOW_MS,
@@ -344,6 +345,10 @@ function statusError(status: BoxToken["status"] | undefined): Error {
   return new TokenInvalidError();
 }
 
+/** Mensaje de revocar un token ya canjeado (pre-chequeo y carrera). */
+const REVOKE_REDEEMED_MESSAGE =
+  "El token ya fue canjeado: el acceso otorgado persiste y no se puede revocar.";
+
 /**
  * Resultado de `revokeToken` (T052): confirma el borrado físico de la fila.
  */
@@ -386,17 +391,28 @@ export async function revokeToken(
   await requireBoxOwner(db, userId, token.boxId);
 
   if (token.status === "redeemed") {
-    throw new TokenAlreadyRedeemedError(
-      "El token ya fue canjeado: el acceso otorgado persiste y no se puede revocar.",
-    );
+    throw new TokenAlreadyRedeemedError(REVOKE_REDEEMED_MESSAGE);
   }
 
+  // Compare-and-set: el DELETE solo aplica si el token sigue sin canjear.
+  // Entre el read de arriba y este punto otro request pudo canjearlo; sin
+  // la condición, el DELETE chocaría con la FK de `box_access.tokenId` y
+  // terminaría en un 500 en vez de la respuesta de dominio.
   const deleted = await db
     .delete(boxTokens)
-    .where(eq(boxTokens.id, tokenId))
+    .where(and(eq(boxTokens.id, tokenId), ne(boxTokens.status, "redeemed")))
     .returning({ id: boxTokens.id });
   const deletedRow = deleted[0];
   if (!deletedRow) {
+    // 0 filas: lo canjearon o lo borraron en paralelo; releer decide cuál.
+    const current = await db
+      .select({ status: boxTokens.status })
+      .from(boxTokens)
+      .where(eq(boxTokens.id, tokenId))
+      .limit(1);
+    if (current[0]?.status === "redeemed") {
+      throw new TokenAlreadyRedeemedError(REVOKE_REDEEMED_MESSAGE);
+    }
     throw new NotFoundError("El token no existe.");
   }
   return { id: deletedRow.id };

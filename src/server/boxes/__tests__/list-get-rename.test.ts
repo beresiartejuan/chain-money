@@ -579,7 +579,9 @@ describe("renameBox (T045)", () => {
       currency: "USD",
     });
 
-    for (const newName of ["", "   ", "a".repeat(81)]) {
+    // Incluye valores no-string: la action es un endpoint público y el
+    // cliente puede mandar cualquier cosa (antes era un TypeError → 500).
+    for (const newName of ["", "   ", "a".repeat(81), null, 42] as never[]) {
       await expect(renameBox(db, owner.id, box.id, newName)).rejects.toSatisfy(
         (error: unknown) => {
           expect(error).toBeInstanceOf(ValidationError);

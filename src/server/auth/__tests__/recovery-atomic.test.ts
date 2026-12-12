@@ -41,7 +41,9 @@ describe("recoverAccount — atomicidad y updatedAt", () => {
   async function loadUser() {
     const rows = await db.select().from(users).where(eq(users.id, userId));
     const row = rows[0];
-    if (!row) throw new Error("user not found");
+    if (!row) {
+      throw new Error("user not found");
+    }
     return row;
   }
 
@@ -50,7 +52,7 @@ describe("recoverAccount — atomicidad y updatedAt", () => {
     // conocido para que el bump sea inequívoco.
     await db.update(users).set({ updatedAt: 1 }).where(eq(users.id, userId));
     const before = Date.now();
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
 
     await recoverAccount(db, {
       email: EMAIL,
@@ -64,7 +66,7 @@ describe("recoverAccount — atomicidad y updatedAt", () => {
   });
 
   it("si el delete de sesiones falla, el password NO cambia y las sesiones sobreviven", async () => {
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
     await createSessionRow(db, userId);
     await createSessionRow(db, userId);
     const hashBefore = (await loadUser()).passwordHash;
@@ -115,7 +117,7 @@ describe("recoverAccount — atomicidad y updatedAt", () => {
   });
 
   it("ante SQLITE_BUSY en el BEGIN IMMEDIATE reintenta y completa el reset", async () => {
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
     await createSessionRow(db, userId);
     let calls = 0;
     const busyOnceDb = new Proxy(db, {

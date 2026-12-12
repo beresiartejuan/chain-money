@@ -2,14 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { FormErrorBanner } from "@/app/(auth)/_components/form-fields";
+import {
+  FormError,
+  FormErrorBanner,
+} from "@/app/(auth)/_components/form-fields";
 import { actionFieldErrors } from "@/app/(auth)/_lib/forms";
 import { currencyOptions } from "@/app/dashboard/_lib/currency-ui";
 import {
   BOX_NAME_MAX_LENGTH,
   BOX_NAME_MIN_LENGTH,
 } from "@/lib/validation/box-name";
-import { createBoxAction } from "@/server/boxes/actions";
+import {
+  type CreateBoxActionResult,
+  createBoxAction,
+} from "@/server/boxes/actions";
 import { Modal } from "./modal";
 import { PrimaryButton } from "./ui";
 
@@ -24,17 +30,7 @@ import { PrimaryButton } from "./ui";
  *   actualizada (la action es delgada y no toca el cache de la ruta).
  */
 
-/** Texto de error bajo un campo, en rojo, con id estable para a11y. */
-function FieldError({ id, children }: { id: string; children?: string }) {
-  if (!children) {
-    return null;
-  }
-  return (
-    <p className="text-sm text-red-400" id={id}>
-      {children}
-    </p>
-  );
-}
+const GENERIC_ERROR = "No se pudo crear la alcancía. Intentá de nuevo.";
 
 const inputClassName =
   "h-10 w-full rounded-md border border-line bg-elevated px-3 text-sm text-fg outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15";
@@ -52,10 +48,19 @@ export function CreateBoxDialog({ onClose }: { onClose: () => void }) {
     setBanner(null);
     setFieldErrors({});
 
-    const result = await createBoxAction({
-      name: String(formData.get("name") ?? ""),
-      currency: String(formData.get("currency") ?? ""),
-    });
+    let result: CreateBoxActionResult;
+    try {
+      result = await createBoxAction({
+        name: String(formData.get("name") ?? ""),
+        currency: String(formData.get("currency") ?? ""),
+      });
+    } catch {
+      // Fallo de red o error inesperado (redactado por Next): sin esto el
+      // botón quedaba en "Creando…" para siempre.
+      setPending(false);
+      setBanner(GENERIC_ERROR);
+      return;
+    }
 
     if (result.ok) {
       // La nueva alcancía debe aparecer en la lista server-renderizada.
@@ -73,7 +78,11 @@ export function CreateBoxDialog({ onClose }: { onClose: () => void }) {
       setBanner(`Alcanzaste el límite de ${result.error.maxBoxes} alcancías.`);
       return;
     }
-    setBanner("No se pudo crear la alcancía. Intentá de nuevo.");
+    if (result.error.code === "unauthorized") {
+      setBanner("Tu sesión expiró. Recargá la página e iniciá sesión.");
+      return;
+    }
+    setBanner(GENERIC_ERROR);
   }
 
   return (
@@ -97,7 +106,7 @@ export function CreateBoxDialog({ onClose }: { onClose: () => void }) {
             required
             type="text"
           />
-          <FieldError id="create-box-name-error">{fieldErrors.name}</FieldError>
+          <FormError id="create-box-name-error">{fieldErrors.name}</FormError>
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -120,9 +129,9 @@ export function CreateBoxDialog({ onClose }: { onClose: () => void }) {
               </option>
             ))}
           </select>
-          <FieldError id="create-box-currency-error">
+          <FormError id="create-box-currency-error">
             {fieldErrors.currency}
-          </FieldError>
+          </FormError>
         </div>
 
         <div className="flex justify-end gap-2">

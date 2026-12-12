@@ -44,9 +44,9 @@ describe("recoverAccount rate limit (T036)", () => {
     registeredPhrase = recoveryPhrase;
   });
 
-  afterEach(() => {
-    resetRateLimit(`recover:${EMAIL}`);
-    resetRateLimit(`recover:${OTHER_EMAIL}`);
+  afterEach(async () => {
+    await resetRateLimit(db, `recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${OTHER_EMAIL}`);
     vi.useRealTimers();
   });
 
@@ -55,7 +55,7 @@ describe("recoverAccount rate limit (T036)", () => {
     // intentos pasan y el 6to se bloquea (caso siguiente). Aquí solo
     // confirmamos el shape del error de bloqueo.
     vi.useFakeTimers();
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
 
     for (let i = 0; i < LIMIT; i += 1) {
       await expect(
@@ -78,7 +78,7 @@ describe("recoverAccount rate limit (T036)", () => {
 
   it("6to intento en la ventana → RateLimitError con code rate_limited y retryAfterMs (no invalid_credentials)", async () => {
     vi.useFakeTimers();
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
 
     for (let i = 0; i < LIMIT; i += 1) {
       await expect(
@@ -109,7 +109,7 @@ describe("recoverAccount rate limit (T036)", () => {
 
   it("la ventana se libera tras 10 minutos (fake timers) y vuelve a permitir", async () => {
     vi.useFakeTimers();
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
 
     for (let i = 0; i < LIMIT; i += 1) {
       await expect(
@@ -151,8 +151,8 @@ describe("recoverAccount rate limit (T036)", () => {
 
   it("otros emails no comparten contador (el límite es por email)", async () => {
     vi.useFakeTimers();
-    resetRateLimit(`recover:${EMAIL}`);
-    resetRateLimit(`recover:${OTHER_EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${OTHER_EMAIL}`);
 
     // EMAIL agota su cupo.
     for (let i = 0; i < LIMIT; i += 1) {
@@ -194,7 +194,7 @@ describe("recoverAccount rate limit (T036)", () => {
 
   it("los intentos fallidos también consumen cupo (frenan la fuerza bruta)", async () => {
     vi.useFakeTimers();
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
 
     // 5 intentos con frase incorrecta.
     for (let i = 0; i < LIMIT; i += 1) {
@@ -219,7 +219,7 @@ describe("recoverAccount rate limit (T036)", () => {
 
   it("1–2 errores no bloquean a usuarios legítimos (criterio de aceptación)", async () => {
     vi.useFakeTimers();
-    resetRateLimit(`recover:${EMAIL}`);
+    await resetRateLimit(db, `recover:${EMAIL}`);
 
     // Un usuario legítimo se equivoca 2 veces con frase mal tipeada...
     for (let i = 0; i < 2; i += 1) {

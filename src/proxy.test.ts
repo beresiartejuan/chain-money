@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
+import { safeInternalPath } from "@/app/(auth)/_lib/forms";
 import { isAuthRoute, proxy, proxyDecision, requiresAuth } from "@/proxy";
 import { SESSION_COOKIE_NAME } from "@/server/auth/cookies";
 
@@ -80,6 +81,21 @@ describe("proxyDecision", () => {
       });
     });
 
+    it("keeps the query string of the destination in next", () => {
+      expect(proxyDecision("/redeem", false, "?token=abc&x=1")).toEqual({
+        location: "/login?next=%2Fredeem%3Ftoken%3Dabc%26x%3D1",
+      });
+    });
+
+    it("encodes odd characters of the query (+, %, #, spaces, ñ)", () => {
+      expect(
+        proxyDecision("/redeem", false, "?token=a+b%20c&q=%C3%B1&r=%23"),
+      ).toEqual({
+        location:
+          "/login?next=%2Fredeem%3Ftoken%3Da%2Bb%2520c%26q%3D%25C3%25B1%26r%3D%2523",
+      });
+    });
+
     it("keeps / on the public landing instead of redirecting to /login", () => {
       expect(proxyDecision("/", false)).toBeNull();
     });
@@ -146,5 +162,47 @@ describe("proxy (NextRequest integration)", () => {
   it("lets private requests with session pass through without redirect", () => {
     const response = proxy(makeRequest("/dashboard", true));
     expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("without session, /redeem?token=… goes to /login with the full query in next", () => {
+    const response = proxy(makeRequest("/redeem?token=abc&x=1"));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "https://chain-money.test/login?next=%2Fredeem%3Ftoken%3Dabc%26x%3D1",
+    );
+  });
+
+  it("without session and without query, next is just the pathname", () => {
+    const response = proxy(makeRequest("/redeem"));
+    expect(response.headers.get("location")).toBe(
+      "https://chain-money.test/login?next=%2Fredeem",
+    );
+  });
+
+  it("round-trips a query with odd characters through safeInternalPath", () => {
+    const original = "/redeem?token=a+b%20c&q=%C3%B1&r=%23&s=x%26y";
+    const response = proxy(makeRequest(original));
+    const location = response.headers.get("location");
+    expect(location).not.toBeNull();
+    if (location === null) {
+      return;
+    }
+
+    // Lo que el LoginForm hace: lee `next` del query y lo valida.
+    const next = new URL(location).searchParams.get("next");
+    expect(next).toBe(original);
+    expect(safeInternalPath(next, "/dashboard")).toBe(original);
+  });
+
+  it("the login page recovers the original path + query via safeInternalPath", () => {
+    const response = proxy(makeRequest("/redeem?token=abc&x=1"));
+    const location = response.headers.get("location");
+    expect(location).not.toBeNull();
+    if (location === null) {
+      return;
+    }
+
+    const next = new URL(location).searchParams.get("next");
+    expect(safeInternalPath(next, "/dashboard")).toBe("/redeem?token=abc&x=1");
   });
 });

@@ -289,6 +289,94 @@ describe("token mutations (T052)", () => {
         revokeToken(db, owner.id, tokenRow.id),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
+
+    /**
+     * Proxy de la DB real que corre `mutate` justo antes del DELETE del
+     * service: reproduce la ventana entre el read inicial y el borrado.
+     */
+    function dbThatMutatesBeforeDelete(mutate: () => Promise<void>) {
+      return new Proxy(db, {
+        get(target, prop, receiver) {
+          if (prop === "delete") {
+            return (table: typeof boxTokens) => ({
+              where: (condition: Parameters<typeof db.delete>[0]) => ({
+                returning: async (fields: { id: typeof boxTokens.id }) => {
+                  await mutate();
+                  return target
+                    .delete(table)
+                    .where(condition as never)
+                    .returning(fields);
+                },
+              }),
+            });
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+      });
+    }
+
+    it("canjeado entre el read y el DELETE → TokenAlreadyRedeemedError (no 500 por la FK)", async () => {
+      const owner = await insertUser(
+        db,
+        `owner6b-${Math.random()}@example.com`,
+      );
+      const guest = await insertUser(
+        db,
+        `guest6b-${Math.random()}@example.com`,
+      );
+      const box = await insertBox(db, owner.id);
+      const tokenRow = await insertTokenRow(db, {
+        boxId: box.id,
+        createdBy: owner.id,
+        status: "active",
+      });
+
+      const racyDb = dbThatMutatesBeforeDelete(async () => {
+        await db
+          .update(boxTokens)
+          .set({ status: "redeemed", redeemedAt: Date.now() })
+          .where(eq(boxTokens.id, tokenRow.id));
+        await db.insert(boxAccess).values({
+          id: newId(),
+          boxId: box.id,
+          userId: guest.id,
+          tokenId: tokenRow.id,
+          permissions: '["view:transactions"]',
+        });
+      });
+
+      await expect(
+        revokeToken(racyDb, owner.id, tokenRow.id),
+      ).rejects.toBeInstanceOf(TokenAlreadyRedeemedError);
+
+      // El canje ganó: token y acceso quedan intactos.
+      const tokenLeft = await db
+        .select()
+        .from(boxTokens)
+        .where(eq(boxTokens.id, tokenRow.id));
+      expect(tokenLeft).toHaveLength(1);
+    });
+
+    it("borrado en paralelo entre el read y el DELETE → NotFoundError", async () => {
+      const owner = await insertUser(
+        db,
+        `owner6c-${Math.random()}@example.com`,
+      );
+      const box = await insertBox(db, owner.id);
+      const tokenRow = await insertTokenRow(db, {
+        boxId: box.id,
+        createdBy: owner.id,
+        status: "active",
+      });
+
+      const racyDb = dbThatMutatesBeforeDelete(async () => {
+        await db.delete(boxTokens).where(eq(boxTokens.id, tokenRow.id));
+      });
+
+      await expect(
+        revokeToken(racyDb, owner.id, tokenRow.id),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
   });
 
   describe("expireToken", () => {
