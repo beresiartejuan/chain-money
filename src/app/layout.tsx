@@ -13,12 +13,15 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  // Base de las URLs absolutas de `opengraph-image` / `twitter-image`.
+  metadataBase: new URL("https://chainmoney.beresiarte.xyz"),
   title: {
     default: "Chain Money",
     template: "%s · Chain Money",
   },
   description:
     "Registro de movimientos de dinero en alcancías compartidas, con historial inmutable y tokens de acceso de un solo uso.",
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

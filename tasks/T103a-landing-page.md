@@ -30,8 +30,11 @@ pública del producto, con identidad visual derivada de
 
 ## Detalles técnicos
 
-- Capturas en `public/landing/`: `dashboard.png` (copia de la original) y
-  `box-detail-cropped.png` (recorte superior de la original a 1284×1700).
+- Capturas en `public/landing/`: `dashboard.png` y `box-history.png`, ambas
+  de la app real en tema oscuro y con la misma proporción (1040×800 a 2x), así
+  se ven del mismo tamaño (`ProductShot` fija la proporción). Las capturas
+  originales eran de la UI vieja con tema claro y se reemplazaron.
+- Imagen social: `src/app/opengraph-image.png` (y `twitter-image.png`), 1200×630.
 - `prefers-reduced-motion` desactiva la animación y el smooth scroll.
 - Foco visible (`focus-visible`) en CTAs y nav.
 

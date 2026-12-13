@@ -137,6 +137,41 @@ function CrossIcon() {
   );
 }
 
+/**
+ * Captura del producto. Todas comparten la misma proporción (1040×800, la de
+ * las capturas) para que se vean del mismo tamaño sin importar el contenido.
+ */
+function ProductShot({
+  src,
+  alt,
+  caption,
+  priority = false,
+  className = "",
+}: {
+  src: string;
+  alt: string;
+  caption: string;
+  priority?: boolean;
+  className?: string;
+}) {
+  return (
+    <figure className={className}>
+      <Image
+        src={src}
+        alt={alt}
+        width={2080}
+        height={1600}
+        sizes="(min-width: 1024px) 560px, 92vw"
+        loading={priority ? "eager" : "lazy"}
+        className="aspect-[13/10] w-full rounded-xl object-cover object-top ring-1 ring-line shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
+      />
+      <figcaption className="mt-3 text-center text-sm text-faint">
+        {caption}
+      </figcaption>
+    </figure>
+  );
+}
+
 type Step = {
   number: string;
   title: string;
@@ -311,36 +346,30 @@ export default function Landing() {
                   Ver cómo funciona
                 </a>
               </div>
-              <p className="mt-6 font-mono text-[11px] tracking-[0.22em] text-faint uppercase">
-                Inmutable · Tokens de un solo uso · Balance calculado
+              <p className="mt-6 max-w-md text-sm text-faint text-balance">
+                Hasta 5 alcancías por cuenta. Cada movimiento queda con autor y
+                fecha, y nadie puede editarlo.
               </p>
             </div>
 
-            {/* Capturas del producto, enmarcadas con glow */}
-            <div className="relative mt-20 grid grid-cols-1 items-start gap-8 lg:grid-cols-[5fr_4fr]">
+            {/* Capturas del producto: mismo tamaño y proporción, glow de fondo */}
+            <div className="relative mt-20">
               <div
                 aria-hidden="true"
                 className="absolute -inset-x-6 -inset-y-10 -z-10 rounded-4xl bg-accent/10 blur-3xl"
               />
-              <div className="relative">
-                <Image
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
+                <ProductShot
                   src="/landing/dashboard.png"
-                  alt="Dashboard de Chain Money con el listado de alcancías y sus balances"
-                  width={1284}
-                  height={994}
-                  sizes="(min-width: 1024px) 55vw, 92vw"
-                  loading="eager"
-                  className="h-auto w-full rounded-xl ring-1 ring-line"
+                  alt="Dashboard de Chain Money con tres alcancías, cada una con su moneda y su balance"
+                  caption="Todas tus alcancías, con su balance"
+                  priority
                 />
-              </div>
-              <div className="relative mx-auto w-full max-w-md lg:mx-0 lg:mt-24 lg:max-w-none">
-                <Image
-                  src="/landing/box-detail-cropped.png"
-                  alt="Detalle de una alcancía: balance, movimientos inmutables y panel para compartir con tokens"
-                  width={1284}
-                  height={1700}
-                  sizes="(min-width: 1024px) 45vw, 92vw"
-                  className="h-auto w-full rounded-xl ring-1 ring-line"
+                <ProductShot
+                  src="/landing/box-history.png"
+                  alt="Historial de una alcancía: cada movimiento con su autor y su hora, y el panel para compartir"
+                  caption="Cada movimiento, con su autor y su hora"
+                  className="lg:mt-12"
                 />
               </div>
             </div>
@@ -459,7 +488,7 @@ export default function Landing() {
             <div className="mt-12 grid gap-6 lg:grid-cols-2">
               <div className="rounded-xl border border-rowline bg-white/[0.02] p-6 sm:p-8">
                 <h3 className="font-mono text-[11px] tracking-[0.22em] text-faint uppercase">
-                  Apps de banco corrientes
+                  Planillas y notas compartidas
                 </h3>
                 <ul className="mt-6 flex flex-col gap-4 text-sm text-faint">
                   <li className="flex items-start gap-3">
@@ -482,7 +511,8 @@ export default function Landing() {
                   </li>
                 </ul>
                 <p className="mt-6 text-xs text-faint">
-                  Si el historial cambia, deja de ser un registro confiable.
+                  Si cualquiera puede cambiar el historial, nadie puede confiar
+                  en él.
                 </p>
               </div>
               <div className="rounded-xl border border-accent/25 bg-white/[0.04] p-6 shadow-[0_0_40px_rgba(46,225,155,0.08)] sm:p-8">
