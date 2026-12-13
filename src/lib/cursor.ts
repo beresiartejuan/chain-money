@@ -18,14 +18,14 @@ interface CursorPayload {
 }
 
 /**
- * Codifica `text` en base64url sin padding, portable entre Node y navegador:
- * usa `Buffer` si está disponible y si no, `btoa` sobre bytes UTF-8.
+ * Codifica `text` en base64url sin padding con `btoa` sobre bytes UTF-8.
+ *
+ * Deliberadamente NO usa `Buffer`: este módulo corre también en el browser y
+ * ahí Next inyecta un polyfill de `Buffer` (typeof === "function") que no
+ * soporta el encoding `base64url` (TypeError: Unknown encoding). `btoa`/`atob`
+ * existen en Node >= 16 y en todos los browsers y dan el mismo resultado.
  */
 function encodeBase64Url(text: string): string {
-  if (typeof Buffer === "function") {
-    return Buffer.from(text, "utf8").toString("base64url");
-  }
-
   const bytes = new TextEncoder().encode(text);
   let binary = "";
   for (const byte of bytes) {
@@ -45,10 +45,6 @@ function encodeBase64Url(text: string): string {
  */
 function decodeBase64Url(raw: string): string | null {
   try {
-    if (typeof Buffer === "function") {
-      return Buffer.from(raw, "base64url").toString("utf8");
-    }
-
     const base64 = raw.replaceAll("-", "+").replaceAll("_", "/");
     const padded = `${base64}${"=".repeat((4 - (base64.length % 4)) % 4)}`;
     const binary = atob(padded);

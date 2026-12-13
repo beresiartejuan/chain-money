@@ -61,8 +61,9 @@ export function LiveBalance({
           current.storage.clear?.(boxId);
         }
         setFailed(false);
-      } catch {
+      } catch (error) {
         if (!cancelled) {
+          console.warn("[sync] falló la sincronización de la alcancía", error);
           setFailed(true);
         }
       }

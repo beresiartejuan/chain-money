@@ -21,8 +21,8 @@ chain-money
 │   │   │           └── transactions/
 │   │   │               └── route.ts  # GET sync incremental (T062–T064)
 │   │   ├── dashboard/              # Rutas privadas (proxy protege /dashboard)
-│   │   │   ├── layout.tsx          # Header: marca + "Mi cuenta" + "Cerrar sesión"
-│   │   │   ├── account/            # /dashboard/account: revelar frase de recuperación
+│   │   │   ├── layout.tsx          # Header: marca + usuario (avatar + nombre → cuenta) + "Cerrar sesión"
+│   │   │   ├── account/            # /dashboard/account: perfil, resumen, frase de recuperación y sesión
 │   │   │   ├── _components/        # box-card, create-box-dialog, modal, ui, reveal-recovery-phrase…
 │   │   │   ├── _lib/               # currency-ui (formato de moneda para UI)
 │   │   │   ├── boxes/
@@ -46,7 +46,7 @@ chain-money
 │   ├── lib/                        # Lógica pura compartida, sin I/O de Next
 │   │   ├── money.ts                # Montos en unidades menores (int)
 │   │   ├── currency.ts             # Monedas ISO 4217 + exponentes
-│   │   ├── cursor.ts               # Cursores opacos de paginación incremental
+│   │   ├── cursor.ts               # Cursores opacos (base64url con btoa/atob: NO usar Buffer, el polyfill del browser no soporta base64url)
 │   │   ├── ids.ts                  # UUIDv7
 │   │   ├── security-headers.ts      # Headers de seguridad + CSP (usado por next.config)
 │   │   ├── env.ts                  # Validación de env con zod (export `env`)

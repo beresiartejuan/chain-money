@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Cursor, compareTuples, makeCursor, parseCursor } from "../cursor";
 
 function cursorOf(createdAtMs: number, id: string): Cursor {
@@ -188,5 +188,53 @@ describe("dual-runtime (camino navegador, sin Buffer)", () => {
 
     // base64 válido cuyo decodificado no es JSON: cae en el camino de JSON.
     expect(parseCursor(btoa("not-json"))).toBeNull();
+  });
+});
+
+describe("portabilidad al browser", () => {
+  // Regresión: Next inyecta en el browser un polyfill de `Buffer` que no
+  // soporta el encoding `base64url` (TypeError: Unknown encoding). El cursor
+  // no debe depender de `Buffer`, solo de btoa/atob.
+  it("no usa Buffer: funciona con un Buffer sin soporte de base64url", () => {
+    const nodeCursor = makeCursor(
+      1797194350478,
+      "01a27121-7f8a-724e-b65b-7674a989b36c",
+    );
+    const brokenBuffer = Object.assign(
+      () => {
+        throw new TypeError("Unknown encoding: base64url");
+      },
+      {
+        from: () => {
+          throw new TypeError("Unknown encoding: base64url");
+        },
+      },
+    );
+    vi.stubGlobal("Buffer", brokenBuffer);
+    try {
+      const cursor = makeCursor(
+        1797194350478,
+        "01a27121-7f8a-724e-b65b-7674a989b36c",
+      );
+      expect(cursor).toBe(nodeCursor);
+      expect(parseCursor(cursor)).toEqual({
+        createdAtMs: 1797194350478,
+        id: "01a27121-7f8a-724e-b65b-7674a989b36c",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("produce el mismo string que Buffer base64url (sin padding)", () => {
+    const text = JSON.stringify({ t: 1, i: "ñandú-ü" });
+    const expected = Buffer.from(text, "utf8").toString("base64url");
+    const cursor = makeCursor(1, "ñandú-ü");
+    expect(cursor).toBe(
+      Buffer.from(JSON.stringify({ t: 1, i: "ñandú-ü" }), "utf8").toString(
+        "base64url",
+      ),
+    );
+    expect(expected).toBe(cursor);
   });
 });
