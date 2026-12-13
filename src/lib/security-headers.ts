@@ -1,13 +1,13 @@
 /**
  * Headers de seguridad para todas las respuestas de la app.
  *
- * Función pura (sin I/O ni `next/*`): `next.config.ts` la llama dentro de
- * `headers()` y los tests la verifican directamente. Ver la sección
- * "Headers de seguridad" de `docs/ARCHITECTURE.md`.
+ * Funciones puras (sin I/O ni `next/*`). Se reparten así:
+ * - `buildSecurityHeaders` (sin CSP de páginas): lo aplica `next.config.ts`
+ *   dentro de `headers()`.
+ * - `buildContentSecurityPolicy(nonce)`: la CSP de páginas lleva un nonce por
+ *   request, por eso la genera `src/proxy.ts` (guía de Next "Content Security
+ *   Policy"). Ver la sección "Headers de seguridad" de `docs/ARCHITECTURE.md`.
  *
- * CSP estática a propósito: con nonces, Next exige render dinámico en todas
- * las páginas (pierde el prerender y el caché). Mientras la app sea estática,
- * `'unsafe-inline'` en scripts es el precio de hidratación/RSC sin nonces.
  * La CSP es defensa en profundidad: la primera línea contra XSS es el
  * escapado de React y no usar `dangerouslySetInnerHTML`.
  */
@@ -25,22 +25,40 @@ export interface SecurityHeadersOptions {
 /** Max-age de HSTS: un año. Sin `preload` (no hay decisión de dominio). */
 const HSTS_MAX_AGE_SECONDS = 31_536_000;
 
+/** CSP de las rutas `/api/**` (JSON, sin HTML): no cargan nada. */
+export const API_CONTENT_SECURITY_POLICY =
+  "default-src 'none'; frame-ancestors 'none'";
+
+export interface ContentSecurityPolicyOptions {
+  /** Nonce por request (base64). Lo reutiliza Next para sus scripts inline. */
+  readonly nonce: string;
+  readonly isDevelopment: boolean;
+}
+
+/** Nonce nuevo e impredecible por request (base64 de un UUID aleatorio). */
+export function generateNonce(): string {
+  return btoa(crypto.randomUUID());
+}
+
 /**
- * Directivas de la CSP. Mantener en una sola línea por directiva para que el
- * valor del header quede legible y los tests puedan buscar cada una.
+ * CSP de páginas, con nonce.
  *
- * - `script-src 'unsafe-inline'`: Next inyecta scripts inline de hidratación
- *   y del payload RSC. Sin nonces (ver el comentario de arriba) no hay forma
- *   de permitir solo esos.
- * - `style-src 'unsafe-inline'`: estilos inline que generan Next y React
- *   (atributos `style`), y Tailwind v4 en algunos casos.
- * - `'unsafe-eval'`: solo en desarrollo; React la usa para reconstruir stacks
- *   de errores del server. No aparece en producción.
+ * - `script-src 'nonce-…' 'strict-dynamic'`: Next aplica el nonce a sus
+ *   scripts inline (hidratación, payload RSC) y a los bundles; `strict-dynamic`
+ *   deja cargar los chunks que ellos importan. `'self'` queda solo como
+ *   fallback de navegadores sin `strict-dynamic` (los modernos lo ignoran).
+ *   Sin `'unsafe-inline'`.
+ * - `style-src 'unsafe-inline'`: se mantiene a propósito. React/Next emiten
+ *   atributos `style` inline (no admiten nonce) y Tailwind v4 / next/font
+ *   también; el riesgo de inyección de CSS es bajo frente al de scripts.
+ * - `'unsafe-eval'`: solo en desarrollo (React reconstruye stacks de error).
  */
-function buildContentSecurityPolicy(isDevelopment: boolean): string {
-  const scriptSrc = isDevelopment
-    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-    : "script-src 'self' 'unsafe-inline'";
+export function buildContentSecurityPolicy(
+  options: ContentSecurityPolicyOptions,
+): string {
+  const scriptSrc = `script-src 'self' 'nonce-${options.nonce}' 'strict-dynamic'${
+    options.isDevelopment ? " 'unsafe-eval'" : ""
+  }`;
 
   return [
     "default-src 'self'",
@@ -57,7 +75,8 @@ function buildContentSecurityPolicy(isDevelopment: boolean): string {
 }
 
 /**
- * Lista de headers para `headers()` de Next (`source: "/(.*)"`).
+ * Lista de headers para `headers()` de Next (`source: "/(.*)"`). No incluye
+ * la CSP de páginas (ver `buildContentSecurityPolicy`, aplicada en el proxy).
  *
  * HSTS solo en producción: en `next dev` (http://localhost) y en tests no tiene
  * sentido y un HSTS pegado en un navegador bloquea el http local por un año.
@@ -66,13 +85,8 @@ export function buildSecurityHeaders(
   options: SecurityHeadersOptions,
 ): SecurityHeader[] {
   const isProduction = options.nodeEnv === "production";
-  const isDevelopment = options.nodeEnv === "development";
 
   const headers: SecurityHeader[] = [
-    {
-      key: "Content-Security-Policy",
-      value: buildContentSecurityPolicy(isDevelopment),
-    },
     // Compatibilidad con navegadores sin soporte de `frame-ancestors`.
     { key: "X-Frame-Options", value: "DENY" },
     {

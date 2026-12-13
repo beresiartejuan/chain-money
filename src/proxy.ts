@@ -16,6 +16,10 @@
  */
 import { type NextRequest, NextResponse } from "next/server";
 
+import {
+  buildContentSecurityPolicy,
+  generateNonce,
+} from "@/lib/security-headers";
 import { SESSION_COOKIE_NAME } from "@/server/auth/cookies";
 
 /** Prefijo de todas las rutas privadas de la app. */
@@ -104,18 +108,38 @@ export function proxyDecision(
  * Función `proxy` (convención Next.js 16, ex `middleware`).
  *
  * Solo lee la presencia de la cookie del request; nunca valida contra DB ni
- * usa `next/headers`.
+ * usa `next/headers`. Además genera un nonce por request y fija la CSP (con
+ * `'strict-dynamic'`) en los headers del request —de ahí lo toma Next para
+ * poner el nonce en sus scripts— y de la respuesta. Las páginas se renderizan
+ * dinámicamente (`await connection()` en el layout raíz) porque el nonce solo
+ * existe por request.
  */
 export function proxy(request: NextRequest): NextResponse {
+  const nonce = generateNonce();
+  const csp = buildContentSecurityPolicy({
+    nonce,
+    isDevelopment: process.env.NODE_ENV === "development",
+  });
+
   const decision = proxyDecision(
     request.nextUrl.pathname,
     request.cookies.has(SESSION_COOKIE_NAME),
     request.nextUrl.search,
   );
-  if (decision === null) {
-    return NextResponse.next();
+  if (decision !== null) {
+    const redirect = NextResponse.redirect(
+      new URL(decision.location, request.url),
+    );
+    redirect.headers.set("Content-Security-Policy", csp);
+    return redirect;
   }
-  return NextResponse.redirect(new URL(decision.location, request.url));
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
 }
 
 /**

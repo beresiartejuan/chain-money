@@ -359,25 +359,10 @@ describe("flujo: compartir (token → canje → atribución)", () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
-  it("decisión vigente: un token sin view:transactions SÍ es válido (mínimo 1 permiso)", async () => {
-    // El service documenta que NO fuerza `view:transactions`
-    // (validateTokenPermissions). El guest con solo `create:transactions`
-    // puede crear, pero no ver el historial.
+  it("un token sin view:transactions se rechaza (ValidationError)", async () => {
     const { box, owner } = await setup();
-    const created = await createToken(db, owner, box.id, [
-      "create:transactions",
-    ]);
-    expect(created.permissions).toEqual(["create:transactions"]);
-
-    const guest = await makeUser("Bruno");
-    await redeemToken(db, guest, created.token);
-    const tx = await createTransaction(db, guest, box.id, {
-      type: "deposit",
-      amount: "5",
-    });
-    expect(tx.createdBy).toBe(guest);
     await expect(
-      getTransactionHistoryPage(db, guest, box.id),
-    ).rejects.toBeInstanceOf(PermissionError);
+      createToken(db, owner, box.id, ["create:transactions"]),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 });

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { connection } from "next/server";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -24,7 +25,10 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // La CSP lleva un nonce por request (src/proxy.ts): todas las páginas deben
+  // renderizarse por request para que Next lo aplique a sus scripts inline.
+  await connection();
   return (
     <html
       lang="es"

@@ -206,3 +206,47 @@ describe("proxy (NextRequest integration)", () => {
     expect(safeInternalPath(next, "/dashboard")).toBe("/redeem?token=abc&x=1");
   });
 });
+
+describe("proxy CSP nonce", () => {
+  function nonceOf(csp: string | null): string | undefined {
+    return csp?.match(/'nonce-([^']+)'/)?.[1];
+  }
+
+  it("sets a nonce CSP on the response and forwards it in the request headers", () => {
+    const response = proxy(makeRequest("/login"));
+    const csp = response.headers.get("Content-Security-Policy");
+    const nonce = nonceOf(csp);
+    expect(nonce).toBeDefined();
+    expect(csp).toContain("'strict-dynamic'");
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+    // Next lee el request override de estos headers.
+    expect(response.headers.get("x-middleware-override-headers")).toContain(
+      "content-security-policy",
+    );
+    expect(
+      response.headers.get("x-middleware-request-content-security-policy"),
+    ).toBe(csp);
+    expect(response.headers.get("x-middleware-request-x-nonce")).toBe(nonce);
+  });
+
+  it("uses a different nonce on every request", () => {
+    const first = nonceOf(
+      proxy(makeRequest("/")).headers.get("Content-Security-Policy"),
+    );
+    const second = nonceOf(
+      proxy(makeRequest("/")).headers.get("Content-Security-Policy"),
+    );
+    expect(first).not.toBe(second);
+  });
+
+  it("also sets the CSP on redirects, without changing their target", () => {
+    const response = proxy(makeRequest("/dashboard"));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toContain(
+      expectedLoginWithNext("/dashboard"),
+    );
+    expect(response.headers.get("Content-Security-Policy")).toContain(
+      "'strict-dynamic'",
+    );
+  });
+});

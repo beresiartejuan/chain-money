@@ -88,9 +88,8 @@ const RAW_TOKEN_LENGTH = 43;
  * Valida el set de permisos pedido para un token: array no vacío con
  * valores todos ∈ `ALL_PERMISSIONS`. El set persistido se normaliza (dedup +
  * orden canónico del catálogo) para que dos tokens con el mismo set guarden
- * exactamente el mismo JSON. NO se fuerza `view:transactions`: la decisión
- * es "mínimo 1 permiso, cualquiera" (el owner elige; lo que no tiene sentido
- * es un token sin permisos, y eso lo cubre el mínimo de 1).
+ * exactamente el mismo JSON. `view:transactions` es obligatorio: un guest
+ * que puede escribir pero no leer el historial no tiene sentido.
  */
 function validateTokenPermissions(input: readonly unknown[]): Permission[] {
   if (!Array.isArray(input) || input.length === 0) {
@@ -103,6 +102,12 @@ function validateTokenPermissions(input: readonly unknown[]): Permission[] {
   if (hasInvalid) {
     throw new ValidationError({
       permissions: ["Hay permisos desconocidos en la selección."],
+    });
+  }
+
+  if (!input.includes("view:transactions")) {
+    throw new ValidationError({
+      permissions: ["El token debe incluir el permiso de ver movimientos."],
     });
   }
 

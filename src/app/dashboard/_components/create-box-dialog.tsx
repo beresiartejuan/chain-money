@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import {
   FormError,
   FormErrorBanner,
@@ -43,7 +43,11 @@ export function CreateBoxDialog({ onClose }: { onClose: () => void }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
 
-  async function handleSubmit(formData: FormData) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // `onSubmit` en vez de `action`: con `action`, React resetea el form
+    // nativo tras cada envío y se perdía el nombre tipeado aun con error.
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     setPending(true);
     setBanner(null);
     setFieldErrors({});
@@ -87,7 +91,7 @@ export function CreateBoxDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal onClose={onClose} title="Nueva alcancía">
-      <form action={handleSubmit} className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {banner !== null && <FormErrorBanner>{banner}</FormErrorBanner>}
 
         <div className="flex flex-col gap-1.5">

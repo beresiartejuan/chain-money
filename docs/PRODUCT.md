@@ -61,7 +61,7 @@ Cada transacción registra:
 Cada alcancía tiene **tokens de acceso** que permiten compartir el acceso con amigos o conocidos.
 
 - **Un solo uso**: canjear el token lo consume. No expira por tiempo; solo se consume al canjearse, o cuando el dueño lo borra o lo expira manualmente.
-- **Con permisos configurables**: el dueño elige los permisos de cada token al crearlo (por ejemplo: solo ver / ver + crear transacciones / con reset).
+- **Con permisos configurables**: el dueño elige los permisos de cada token al crearlo (por ejemplo: solo ver / ver + crear transacciones / con reset). **`view:transactions` es obligatorio** en todo token: un invitado nunca puede escribir sin poder leer el historial; el service rechaza con `ValidationError` los sets sin él.
 - **Gestión limitada**: el dueño de la alcancía solo puede **crear**, **borrar** o **expirar** tokens. No existe edición de tokens: para cambiar un token se crea uno nuevo.
 - **Canje por usuarios registrados**: solo un usuario registrado puede canjear un token. Tras canjearlo, el usuario obtiene acceso a la alcancía según los permisos del token.
 - **Toda transacción registra quién la hizo**: si A hace una transacción en la alcancía de B, queda registrado que fue A y no B.

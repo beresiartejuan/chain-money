@@ -252,12 +252,37 @@ describe("createToken", () => {
     ]);
   });
 
-  it("acepta cualquier permiso del catálogo, incluido 'reset:box' solo (no se fuerza view)", async () => {
+  it("exige view:transactions: sin él → ValidationError y no inserta nada", async () => {
+    const owner = await insertUser(db, `owner8a-${Math.random()}@example.com`);
+    const box = await insertBox(db, owner.id);
+
+    for (const perms of [["create:transactions"], ["reset:box"]]) {
+      await expect(createToken(db, owner.id, box.id, perms)).rejects.toSatisfy(
+        (error: unknown) => {
+          expect(error).toBeInstanceOf(ValidationError);
+          expect((error as ValidationError).fieldErrors.permissions).toEqual([
+            "El token debe incluir el permiso de ver movimientos.",
+          ]);
+          return true;
+        },
+      );
+    }
+    const tokens = await db
+      .select()
+      .from(boxTokens)
+      .where(eq(boxTokens.boxId, box.id));
+    expect(tokens).toHaveLength(0);
+  });
+
+  it("acepta view:transactions con 'reset:box' y el catálogo completo", async () => {
     const owner = await insertUser(db, `owner8-${Math.random()}@example.com`);
     const box = await insertBox(db, owner.id);
 
-    const result = await createToken(db, owner.id, box.id, ["reset:box"]);
-    expect(result.permissions).toEqual(["reset:box"]);
+    const result = await createToken(db, owner.id, box.id, [
+      "reset:box",
+      "view:transactions",
+    ]);
+    expect(result.permissions).toEqual(["view:transactions", "reset:box"]);
 
     // Y el catálogo completo también es válido.
     const full = await createToken(db, owner.id, box.id, [...ALL_PERMISSIONS]);

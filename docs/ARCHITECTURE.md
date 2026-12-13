@@ -49,7 +49,7 @@ chain-money
 │   │   ├── avatar.ts               # Avatares DiceBear (estilo + texto → SVG data URI), solo estilos CC0
 │   │   ├── cursor.ts               # Cursores opacos (base64url con btoa/atob: NO usar Buffer, el polyfill del browser no soporta base64url)
 │   │   ├── ids.ts                  # UUIDv7
-│   │   ├── security-headers.ts      # Headers de seguridad + CSP (usado por next.config)
+│   │   ├── security-headers.ts      # Headers de seguridad + CSP con nonce (next.config y proxy)
 │   │   ├── env.ts                  # Validación de env con zod (export `env`)
 │   │   ├── recovery.ts             # Generación/parseo de recovery phrase
 │   │   ├── recovery-words.ts       # Wordlist de 12 palabras
@@ -351,9 +351,15 @@ Reglas:
 Todas las respuestas (páginas, estáticos, redirects del proxy y Route
 Handlers) llevan headers de seguridad. Se definen en un solo lugar:
 
-- `src/lib/security-headers.ts` — `buildSecurityHeaders({ nodeEnv })`, función
-  pura y testeada (`src/lib/__tests__/security-headers.test.ts`).
-- `next.config.ts` — `headers()` aplica `buildSecurityHeaders` a `source: "/(.*)"`.
+- `src/lib/security-headers.ts` — funciones puras y testeadas
+  (`src/lib/__tests__/security-headers.test.ts`): `buildSecurityHeaders`
+  (todo menos la CSP de páginas), `buildContentSecurityPolicy({ nonce, isDevelopment })`
+  y `generateNonce`.
+- `next.config.ts` — `headers()` aplica `buildSecurityHeaders` a `source: "/(.*)"`
+  y una CSP estática (`default-src 'none'`) a `/api/(.*)`.
+- `src/proxy.ts` — genera un **nonce por request** y pone la CSP de páginas en
+  los headers del request (Next lo lee de ahí para nonce-ar sus scripts) y de
+  la respuesta (incluidos los redirects).
 
 | Header | Valor |
 |---|---|
@@ -364,32 +370,47 @@ Handlers) llevan headers de seguridad. Se definen en un solo lugar:
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`, **solo con `NODE_ENV=production`**. |
 
-CSP (estática, sin nonces):
+CSP de páginas (con nonce, desde `src/proxy.ts`):
 
 - `default-src 'self'`, `connect-src 'self'`, `form-action 'self'`,
   `base-uri 'self'`, `object-src 'none'`, `frame-ancestors 'none'`.
-- `script-src 'self' 'unsafe-inline'`; en desarrollo además `'unsafe-eval'`
-  (React reconstruye stacks de error con `eval`; no aplica a producción).
-- `style-src 'self' 'unsafe-inline'`: estilos inline de Next/React y Tailwind.
+- `script-src 'self' 'nonce-<nonce>' 'strict-dynamic'`: **sin
+  `'unsafe-inline'`**. Next pone el nonce en sus scripts inline (hidratación,
+  payload RSC) y en los bundles; `'self'` es solo fallback de navegadores sin
+  `strict-dynamic`. En desarrollo se agrega `'unsafe-eval'` (React reconstruye
+  stacks de error con `eval`); en producción no aparece.
+- `style-src 'self' 'unsafe-inline'`: se mantiene a propósito. React/Next
+  emiten atributos `style` inline (no admiten nonce), además de Tailwind v4 y
+  `next/font`; el riesgo de CSS inyectado es bajo frente al de scripts.
 - `img-src 'self' data: blob:`, `font-src 'self' data:`. Las fuentes son
   `next/font/google`, que Next descarga y sirve desde el propio origen en build.
 
-Por qué `'unsafe-inline'` en scripts: Next inyecta scripts inline para la
-hidratación y el payload RSC. Quitarlo exige **nonces**, que obligan a
-renderizado dinámico en todas las páginas (sin prerender ni caché CDN; ver la
-guía de Next "Content Security Policy"). Hoy la app es mayormente estática, así
-que no se migra. La CSP es defensa en profundidad: la primera barrera contra
-XSS es el escapado de React; **no usar `dangerouslySetInnerHTML`** sin revisión.
+Costo del nonce: tiene que existir por request, así que **todas las páginas se
+renderizan dinámicamente** (`await connection()` en `src/app/layout.tsx`;
+`/`, `/login`, `/register`, `/recover` y `/_not-found` dejaron de ser
+prerender estático y responden `Cache-Control: private, no-store`). Es
+aceptable: son páginas livianas, casi todo el resto de la app ya era dinámico
+(sesión/DB) y la guía de Next lo prevé. Si se quisiera volver a prerender, las
+opciones son `experimental.sri` (hashes en vez de nonce; no se probó: en principio solo cubre
+scripts con `src`, no los inline de hidratación) o volver a `'unsafe-inline'`.
+**No activar `cacheComponents`/PPR** sin revisar esto: es incompatible con CSP
+por nonce. Si se agrega una página que quede fuera del layout raíz, debe
+llamar a `connection()` también.
+
+La CSP es defensa en profundidad: la primera barrera contra XSS es el
+escapado de React; **no usar `dangerouslySetInnerHTML`** sin revisión.
 
 Al agregar un proveedor externo (analytics, un CDN de scripts, un iframe de
 pago) hay que sumar su origen a la directiva correspondiente en
-`buildContentSecurityPolicy`, y actualizar el test.
+`buildContentSecurityPolicy` (con `strict-dynamic`, un `<script src>` externo
+debe llevar el nonce vía `headers().get("x-nonce")`), y actualizar el test.
 
 Verificación rápida contra un build de producción:
 
 ```bash
 pnpm build && pnpm start -p 3200
-curl -sI http://localhost:3200/ | grep -iE "content-security|x-frame|strict-transport"
+curl -sI http://localhost:3200/login | grep -iE "content-security|x-frame|strict-transport"
+curl -s http://localhost:3200/login | grep -o '<script[^>]*>' | head   # todos con nonce=
 ```
 
 ## Convenciones de rutas

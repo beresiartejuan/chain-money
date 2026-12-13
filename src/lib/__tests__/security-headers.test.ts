@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildSecurityHeaders, type SecurityHeader } from "../security-headers";
+import {
+  API_CONTENT_SECURITY_POLICY,
+  buildContentSecurityPolicy,
+  buildSecurityHeaders,
+  generateNonce,
+  type SecurityHeader,
+} from "../security-headers";
 
 function findHeader(
   headers: readonly SecurityHeader[],
@@ -23,40 +29,43 @@ function cspDirectives(csp: string): Map<string, string> {
   return directives;
 }
 
-describe("buildSecurityHeaders", () => {
-  const production = buildSecurityHeaders({ nodeEnv: "production" });
-  const csp = findHeader(production, "Content-Security-Policy") ?? "";
+const NONCE = "dGVzdC1ub25jZQ==";
+
+describe("buildContentSecurityPolicy", () => {
+  const csp = buildContentSecurityPolicy({
+    nonce: NONCE,
+    isDevelopment: false,
+  });
   const directives = cspDirectives(csp);
 
-  it("sets a Content-Security-Policy with the restrictive baseline", () => {
+  it("sets the restrictive baseline", () => {
     expect(directives.get("default-src")).toBe("'self'");
     expect(directives.get("connect-src")).toBe("'self'");
     expect(directives.get("object-src")).toBe("'none'");
     expect(directives.get("base-uri")).toBe("'self'");
     expect(directives.get("form-action")).toBe("'self'");
     expect(directives.get("frame-ancestors")).toBe("'none'");
-  });
-
-  it("allows only self and data/blob where the app needs them", () => {
     expect(directives.get("img-src")).toBe("'self' data: blob:");
     expect(directives.get("font-src")).toBe("'self' data:");
+  });
+
+  it("uses a nonce with strict-dynamic and no unsafe-inline in script-src", () => {
+    const scriptSrc = directives.get("script-src") ?? "";
+    expect(scriptSrc).toBe(`'self' 'nonce-${NONCE}' 'strict-dynamic'`);
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
+    expect(scriptSrc).not.toContain("'unsafe-eval'");
+  });
+
+  it("keeps unsafe-inline only for styles", () => {
     expect(directives.get("style-src")).toBe("'self' 'unsafe-inline'");
   });
 
-  it("allows inline scripts (Next hydration) but not eval in production", () => {
-    const scriptSrc = directives.get("script-src") ?? "";
-    expect(scriptSrc).toBe("'self' 'unsafe-inline'");
-    expect(scriptSrc).not.toContain("'unsafe-eval'");
-    expect(scriptSrc).not.toContain("*");
-  });
-
   it("adds 'unsafe-eval' to script-src only in development", () => {
-    const dev = buildSecurityHeaders({ nodeEnv: "development" });
-    const devCsp = cspDirectives(
-      findHeader(dev, "Content-Security-Policy") ?? "",
+    const dev = cspDirectives(
+      buildContentSecurityPolicy({ nonce: NONCE, isDevelopment: true }),
     );
-    expect(devCsp.get("script-src")).toBe(
-      "'self' 'unsafe-inline' 'unsafe-eval'",
+    expect(dev.get("script-src")).toBe(
+      `'self' 'nonce-${NONCE}' 'strict-dynamic' 'unsafe-eval'`,
     );
   });
 
@@ -65,7 +74,31 @@ describe("buildSecurityHeaders", () => {
     expect(csp).not.toContain("http:");
     expect(csp).not.toContain("https:");
   });
+});
 
+describe("generateNonce", () => {
+  it("returns a unique base64 value per call", () => {
+    const first = generateNonce();
+    const second = generateNonce();
+    expect(first).toMatch(/^[A-Za-z0-9+/]+=*$/);
+    expect(first).not.toBe(second);
+  });
+});
+
+describe("API_CONTENT_SECURITY_POLICY", () => {
+  it("loads nothing and forbids framing", () => {
+    expect(API_CONTENT_SECURITY_POLICY).toBe(
+      "default-src 'none'; frame-ancestors 'none'",
+    );
+  });
+});
+
+describe("buildSecurityHeaders", () => {
+  const production = buildSecurityHeaders({ nodeEnv: "production" });
+
+  it("leaves the page CSP to the proxy (it needs a per-request nonce)", () => {
+    expect(findHeader(production, "Content-Security-Policy")).toBeUndefined();
+  });
   it("sets the clickjacking, MIME, referrer and permissions headers", () => {
     expect(findHeader(production, "X-Frame-Options")).toBe("DENY");
     expect(findHeader(production, "X-Content-Type-Options")).toBe("nosniff");

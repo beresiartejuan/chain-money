@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import {
   FormError,
   FormErrorBanner,
@@ -54,7 +54,10 @@ export function RenameBoxDialog({
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
 
-  async function handleSubmit(formData: FormData) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // `onSubmit` en vez de `action`: evita el reset automático del form.
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     // Validación client con el mismo mensaje que devolvería el server.
     const clientError = validateName(String(formData.get("name") ?? ""));
     if (clientError !== null) {
@@ -98,7 +101,7 @@ export function RenameBoxDialog({
 
   return (
     <Modal onClose={onClose} title="Renombrar alcancía">
-      <form action={handleSubmit} className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {banner !== null && <FormErrorBanner>{banner}</FormErrorBanner>}
 
         <div className="flex flex-col gap-1.5">
