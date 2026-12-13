@@ -19,7 +19,7 @@ chain-money
 │   │   │   └── boxes/
 │   │   │       └── [boxId]/
 │   │   │           └── transactions/
-│   │   │               └── route.ts  # GET sync incremental (T062–T064)
+│   │   │               └── route.ts  # GET sync incremental
 │   │   ├── dashboard/              # Rutas privadas (proxy protege /dashboard)
 │   │   │   ├── layout.tsx          # Header: marca + usuario (avatar + nombre → cuenta) + "Cerrar sesión"
 │   │   │   ├── account/            # /dashboard/account: perfil, resumen, frase de recuperación y sesión
@@ -37,7 +37,7 @@ chain-money
 │   │   ├── layout.tsx
 │   │   ├── error.tsx               # Error boundary (muestra solo el digest)
 │   │   ├── not-found.tsx           # 404 (inexistente y alcancía ajena, mismo texto)
-│   │   ├── page.tsx                # Landing pública (T103a, server component)
+│   │   ├── page.tsx                # Landing pública (server component)
 │   │   └── globals.css             # + animación scroll-driven del libro contable
 │   ├── db/                         # Capa de datos (solo servidor)
 │   │   ├── schema.ts               # 6 tablas Drizzle + tipos inferidos
@@ -64,7 +64,7 @@ chain-money
 │   │   ├── actions-helpers.ts      # withCurrentUser (sesión → userId, o unauthorized)
 │   │   ├── busy-retry.ts           # withBusyRetry (reintentos ante SQLITE_BUSY)
 │   │   ├── rate-limit.ts           # checkRateLimit (contador en tabla rate_limits)
-│   │   ├── rate-limits.ts          # Tabla RATE_LIMITS (única fuente, T083)
+│   │   ├── rate-limits.ts          # Tabla RATE_LIMITS (única fuente)
 │   │   ├── auth/                   # service, session, cookies, recovery,
 │   │   │                           # encryption-key + actions (Server Actions)
 │   │   ├── boxes/                  # service + actions (createBox, listBoxes…)
@@ -207,7 +207,7 @@ GET /api/boxes/[boxId]/transactions?cursor=<opaco>&limit=…
 ```
 
 Orden estable `(createdAt, id)`: determinista incluso cuando dos
-transacciones comparten `createdAt` (T063).
+transacciones comparten `createdAt`.
 
 ### 3. Caché incremental del cliente
 
@@ -217,7 +217,7 @@ syncBox (src/lib/client/sync.ts, corre en el navegador)
     en producción envuelve localStorage; en tests, memoria)
   · pide el delta al endpoint con el cursor guardado
       → delta vacío: nada que aplicar
-      → cursor inválido (resync completo, T068): arranca desde cero
+      → cursor inválido (resync completo): arranca desde cero
   · applyTransactions (src/lib/client/balance-cache.ts):
       deposit suma, withdraw resta, **reset normaliza balance a 0**
       (el historial previo de la caché no es confiable tras un reset)
@@ -225,7 +225,7 @@ syncBox (src/lib/client/sync.ts, corre en el navegador)
 ```
 
 Ambos módulos son puros y testeados sin navegador: el storage y el
-`fetchPage` son inyectados por quien integra. **T080** los conecta en
+`fetchPage` son inyectados por quien integra. La sincronización los conecta en
 `src/lib/client/box-sync.ts` (storage sobre `localStorage`, clave
 `chain-money:balance:<boxId>`; `fetchPage` sobre
 `GET /api/boxes/[boxId]/transactions`, con 400 de cursor / 404 de ancla →
@@ -297,7 +297,7 @@ page.tsx (RSC, /dashboard/boxes/[id])
   inmutabilidad de `transactions`.
 - Ver [`DATABASE.md`](./DATABASE.md) para detalles.
 
-## Tema de marca (T103b)
+## Tema de marca
 
 La identidad visual de toda la app es la de la landing (derivada de
 `docs/images/hero.png`): **dark-first, una sola paleta, sin variantes

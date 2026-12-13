@@ -59,11 +59,11 @@ Ver [`DATABASE.md`](./DATABASE.md) para variables, migraciones custom y triggers
     temporal vía `createTestDb` en `src/db/__tests__/helpers.ts`), actions,
     rate limits, auditoría anti-edición/borrado.
   - `src/db/__tests__/`: schema y triggers de inmutabilidad contra DB real.
-  - `src/server/__tests__/flows/` (T087–T091): flujos encadenados contra DB
+  - `src/server/__tests__/flows/`: flujos encadenados contra DB
     real: lifecycle de la cuenta, alcancías, transacciones inmutables + reset,
     compartir con tokens y sync incremental (el cliente real de
     `src/lib/client` conectado por `fetch` al Route Handler real).
-  - La UI por permisos (T079) se verifica con la función pura `boxViewState`
+  - La UI por permisos se verifica con la función pura `boxViewState`
     y el render a HTML de servidor, también sin navegador.
 - **Sin tests E2E de navegador** (Playwright o similar): decisión del owner.
   Los flujos se prueban a nivel de servicio/handler, que es donde vive la
@@ -145,7 +145,7 @@ módulo de permisos.
 
 ### Rate limits
 
-Fuente única en `src/server/rate-limits.ts` (tabla `RATE_LIMITS`, T083) +
+Fuente única en `src/server/rate-limits.ts` (tabla `RATE_LIMITS`) +
 primitiva `checkRateLimit(db, key, limit, windowMs)` (async) en
 `src/server/rate-limit.ts`: contador de ventana fija en la tabla `rate_limits`
 de Turso, compartido entre instancias (upsert atómico; limpieza oportunista

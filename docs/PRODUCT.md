@@ -68,7 +68,7 @@ Cada alcancía tiene **tokens de acceso** que permiten compartir el acceso con a
 
 ### Decisión: expirar/borrar un token NO revoca el acceso ya canjeado
 
-El token **controla el canje**, no el acceso ya otorgado. Decisión confirmada por el owner (T092):
+El token **controla el canje**, no el acceso ya otorgado. Decisión confirmada por el owner:
 
 - **Expirar un token ya canjeado** no tiene efecto: la operación rechaza con `token_already_redeemed` (el canje ya consumió el token).
 - **Borrar (revocar) un token ya canjeado** también rechaza con `token_already_redeemed`: la FK `box_access.tokenId` es `NOT NULL` sin `ON DELETE` hacia `box_tokens`, así que borrar la fila dejaría el acceso huérfano y rompería la trazabilidad de quién otorgó el acceso.
@@ -117,7 +117,7 @@ No hay preguntas abiertas. Las decisiones resueltas están integradas en las sec
 1. **Identidad de quien canjea un token** → Resuelto: solo **usuarios registrados** pueden canjear tokens.
 2. **Permisos del token** → Resuelto: **configurables por el dueño** al crear cada token.
 3. **Expiración del token** → Resuelto: **solo por uso**; además, el dueño puede borrarlo o expirarlo manualmente.
-4. **Token expirado/borrado vs. acceso ya canjeado** (T092) → Resuelto: **el acceso ya canjeado persiste**. El token controla el canje, no el acceso otorgado: expirar/borrar un token canjeado rechaza con `token_already_redeemed` (la FK `box_access.tokenId` es `NOT NULL` sin cascade, preservando la trazabilidad) y `box_access` nunca se borra al borrar un token. La gestión de acceso de invitados (revoke de `box_access`) queda a futuro.
+4. **Token expirado/borrado vs. acceso ya canjeado** → Resuelto: **el acceso ya canjeado persiste**. El token controla el canje, no el acceso otorgado: expirar/borrar un token canjeado rechaza con `token_already_redeemed` (la FK `box_access.tokenId` es `NOT NULL` sin cascade, preservando la trazabilidad) y `box_access` nunca se borra al borrar un token. La gestión de acceso de invitados (revoke de `box_access`) queda a futuro.
 
 </details>
 

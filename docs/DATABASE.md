@@ -148,7 +148,7 @@ END;
   comentario que `--custom` deja como cabecera, sola, hace fallar a
   `drizzle-kit migrate` con `SQLITE_UNKNOWN_0: not an error` (SQLite no
   puede ejecutar un statement que es solo un comentario).
-- **Quirk de libsql (hallazgo de T022, fijado por test)**: un UPDATE/DELETE
+- **Quirk de libsql (hallazgo fijado por test)**: un UPDATE/DELETE
   cuyo `WHERE` no matchea ninguna fila **no dispara el trigger BEFORE**
   (SQLite/libsql salta el cuerpo del trigger cuando no hay filas que
   tocar): la sentencia termina OK con `rowsAffected = 0` y el `RAISE` nunca
