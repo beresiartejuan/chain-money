@@ -46,6 +46,7 @@ chain-money
 │   ├── lib/                        # Lógica pura compartida, sin I/O de Next
 │   │   ├── money.ts                # Montos en unidades menores (int)
 │   │   ├── currency.ts             # Monedas ISO 4217 + exponentes
+│   │   ├── avatar.ts               # Avatares DiceBear (estilo + texto → SVG data URI), solo estilos CC0
 │   │   ├── cursor.ts               # Cursores opacos (base64url con btoa/atob: NO usar Buffer, el polyfill del browser no soporta base64url)
 │   │   ├── ids.ts                  # UUIDv7
 │   │   ├── security-headers.ts      # Headers de seguridad + CSP (usado por next.config)

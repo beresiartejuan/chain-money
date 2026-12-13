@@ -4,8 +4,10 @@ import { LogoutButton } from "@/app/_components/logout-button";
 import { SessionExpired } from "@/app/_components/session-expired";
 import { UserAvatar } from "@/app/_components/user-avatar";
 import { db } from "@/db";
+import { resolveAvatar } from "@/lib/avatar";
 import { getCurrentUser } from "@/server/auth/session";
 import { listBoxes } from "@/server/boxes/service";
+import { AvatarEditor } from "../_components/avatar-editor";
 import { RevealRecoveryPhrase } from "../_components/reveal-recovery-phrase";
 import { Card } from "../_components/ui";
 
@@ -41,6 +43,7 @@ export default async function AccountPage() {
     return <SessionExpired returnTo="/dashboard/account" />;
   }
   const { own, shared } = await listBoxes(db, user.id);
+  const avatar = resolveAvatar(user);
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-8">
@@ -58,7 +61,7 @@ export default async function AccountPage() {
 
       <Card>
         <div className="flex items-center gap-4">
-          <UserAvatar className="h-14 w-14 text-xl" name={user.name} />
+          <UserAvatar className="h-14 w-14" size={112} user={user} />
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-lg font-semibold text-fg">
               {user.name}
@@ -74,6 +77,8 @@ export default async function AccountPage() {
           <Stat label="Compartidas conmigo" value={shared.length} />
         </div>
       </Card>
+
+      <AvatarEditor initialSeed={avatar.seed} initialStyle={avatar.style} />
 
       <RevealRecoveryPhrase />
 

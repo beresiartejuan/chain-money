@@ -42,6 +42,10 @@ export const users = sqliteTable(
     name: text().notNull(),
     recoveryPhraseEncrypted: text(),
     recoveryPhraseHash: text(),
+    // Avatar DiceBear: estilo (lista cerrada, ver `@/lib/avatar`) + texto
+    // semilla. Ambos NULL = avatar por defecto derivado del nombre.
+    avatarStyle: text(),
+    avatarSeed: text(),
     ...timestamps,
   },
   (table) => [

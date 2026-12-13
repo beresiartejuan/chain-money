@@ -32,7 +32,7 @@ export default async function DashboardLayout({
                 href="/dashboard/account"
                 title="Mi cuenta"
               >
-                <UserAvatar name={user.name} />
+                <UserAvatar user={user} />
                 <span className="hidden max-w-[10rem] truncate sm:inline">
                   {user.name}
                 </span>

@@ -93,7 +93,7 @@ El import `server-only` fuerza un error de build si el cliente se importa accide
 La definición real vive en `src/db/schema.ts` (con tipos inferidos exportados
 en el mismo archivo). Tablas finales (7, con `rate_limits`):
 
-- `users`: `id` (text PK, UUIDv7 generado por la app), `email` (text unique not null, siempre en minúsculas; índice único adicional `users_email_lower_unique` sobre `lower(email)`), `passwordHash`, `name`, `recoveryPhraseEncrypted` (nullable), `recoveryPhraseHash` (nullable), `createdAt`/`updatedAt` (int, unix ms).
+- `users`: `id` (text PK, UUIDv7 generado por la app), `email` (text unique not null, siempre en minúsculas; índice único adicional `users_email_lower_unique` sobre `lower(email)`), `passwordHash`, `name`, `recoveryPhraseEncrypted` (nullable), `recoveryPhraseHash` (nullable), `avatarStyle` / `avatarSeed` (nullable; avatar DiceBear = estilo de una lista cerrada + texto, ver `src/lib/avatar.ts`; NULL = avatar por defecto derivado del nombre), `createdAt`/`updatedAt` (int, unix ms).
 - `sessions`: `id` (text PK, hash SHA-256 del token de sesión, nunca el token en claro), `userId` (FK → `users.id`, ON DELETE CASCADE), `expiresAt` (int ms), `createdAt`. Índices en `userId` (`sessions_user_id_idx`) y en `expiresAt` (`sessions_expires_at_idx`, para la limpieza de vencidas; ver [Política de sesiones vencidas](#política-de-sesiones-vencidas)).
 - `savings_boxes`: `id` (text PK, UUIDv7), `ownerId` (FK → `users.id`, ON DELETE CASCADE), `name`, `currency` (fija por alcancía), `createdAt`/`updatedAt`. Índice en `ownerId`. El límite de 5 alcancías por usuario es lógica de acción, no constraint de DB.
 - `box_tokens`: `id` (text PK), `boxId` (FK → `savings_boxes.id`, ON DELETE CASCADE), `tokenHash` (unique; solo se persiste el hash, nunca el token crudo), `tokenPrefix` (8 chars, identificador no secreto para UI/logs), `permissions` (JSON string[]), `status` (`active` | `expired` | `redeemed`), `createdBy` (FK → `users.id`), `createdAt`, `redeemedAt` (nullable), `redeemedBy` (FK nullable → `users.id`). Índice en `boxId`.
@@ -220,6 +220,10 @@ Procedimiento para producción (el owner, antes de migrar):
 4. Aplicar con `pnpm db:migrate` (con credenciales de prod, a mano).
 5. Desplegar el código nuevo (antes o después es seguro: el código nuevo
    consulta en minúsculas y la migración deja todo en minúsculas).
+
+## Avatares (DiceBear)
+
+No hay servidor de archivos, así que el avatar se arma con texto: se guardan `users.avatarStyle` (uno de `AVATAR_STYLES`, validado en `updateAvatar`) y `users.avatarSeed` (1..60 caracteres). El SVG se genera **local** con `@dicebear/core` + `@dicebear/styles` (v11), no con la API de dicebear.com: el texto del usuario no sale del servidor, no hay requests a terceros y la CSP no cambia (`img-src` ya admite `data:`). Solo se ofrecen estilos CC0 (sin atribución obligatoria); si se agrega un estilo CC BY hay que mostrar el crédito. La migración `*_user_avatar` es aditiva (dos columnas nulas): se puede aplicar antes de desplegar sin romper el código anterior.
 
 ## Reglas
 
