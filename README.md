@@ -82,8 +82,7 @@ Abrí [http://localhost:3000](http://localhost:3000). Para el detalle de variabl
 - [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md): arquitectura (frontend, backend, flujos de datos).
 - [`docs/DATABASE.md`](./docs/DATABASE.md): esquema, migraciones y triggers de inmutabilidad.
 - [`docs/DEVELOPMENT.md`](./docs/DEVELOPMENT.md): desarrollo local, tests y convenciones.
-- [`tasks/README.md`](./tasks/README.md): plan de tareas y estado de construcción.
 
 ## Estado del proyecto
 
-🟢 **Funcional y desplegado.** Queda abierta una tarea del plan ([tasks/README.md](./tasks/README.md)): T079, la verificación de la UI según permisos. La suite tiene más de 700 tests, y el lint, el typecheck y el build corren en cada push.
+🟢 **Completo y en producción** en [chainmoney.beresiarte.xyz](https://chainmoney.beresiarte.xyz). La suite tiene más de 700 tests, incluidos los de flujo de punta a punta, y el lint, el typecheck y el build corren en cada push.

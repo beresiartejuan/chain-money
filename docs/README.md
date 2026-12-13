@@ -15,7 +15,6 @@ La capa de datos usa **Drizzle ORM** sobre **Turso (libSQL)**. Ver [`DATABASE.md
 - [`DATABASE.md`](./DATABASE.md) — Setup y operaciones de base de datos.
 - [`DEVELOPMENT.md`](./DEVELOPMENT.md) — Flujo de desarrollo local.
 - [`PRODUCT.md`](./PRODUCT.md) — Definición del producto.
-- [`../tasks/README.md`](../tasks/README.md) — Plan de tareas para construir el producto.
 
 ## Quick start
 

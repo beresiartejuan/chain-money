@@ -77,7 +77,6 @@ chain-money
 │   └── landing/                    # Capturas del producto para la landing
 ├── docs/                           # Documentación del proyecto
 ├── drizzle/                        # Migraciones generadas por Drizzle Kit
-├── tasks/                          # Plan de tareas con estado por ID
 ├── .env                            # Variables de entorno locales (no commitear)
 ├── drizzle.config.ts               # Configuración de Drizzle Kit
 ├── vitest.config.mts               # Vitest: alias @, cobertura, umbrales
