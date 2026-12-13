@@ -24,7 +24,7 @@ import {
 } from "@/server/permissions/assert";
 
 /**
- * T046/T047 — resolución de acceso efectivo y gate de autorización contra
+ * resolución de acceso efectivo y gate de autorización contra
  * DB real (SQLite temporal con las migraciones de `drizzle/`). Igual que en
  * el resto de los services, la db va por parámetro: no hay cookies ni
  * runtime de Next en el camino (los helpers de sesión viven en
@@ -122,7 +122,7 @@ function codeOf(error: unknown): string {
   return (error as { code: string }).code;
 }
 
-describe("resolveEffectiveAccess (T046)", () => {
+describe("resolveEffectiveAccess", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {
@@ -203,7 +203,7 @@ describe("resolveEffectiveAccess (T046)", () => {
   });
 });
 
-describe("assertPermission (T047)", () => {
+describe("assertPermission", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {
@@ -212,7 +212,7 @@ describe("assertPermission (T047)", () => {
 
   it("owner pasa cualquier permiso (no lanza)", async () => {
     const owner = await insertUser(db, "OwnerT047a");
-    const box = await insertBox(db, owner.id, "Caja owner T047");
+    const box = await insertBox(db, owner.id, "Caja owner");
 
     for (const permission of ALL_PERMISSIONS) {
       await expect(
@@ -224,7 +224,7 @@ describe("assertPermission (T047)", () => {
   it("guest con el permiso pedido pasa; el que falta → PermissionError", async () => {
     const owner = await insertUser(db, "OwnerT047b");
     const guest = await insertUser(db, "GuestT047b");
-    const box = await insertBox(db, owner.id, "Caja guest T047");
+    const box = await insertBox(db, owner.id, "Caja guest");
     await grantAccess(
       db,
       box.id,
@@ -251,7 +251,7 @@ describe("assertPermission (T047)", () => {
   it("extraño con box existente → PermissionError (forbidden)", async () => {
     const owner = await insertUser(db, "OwnerT047c");
     const stranger = await insertUser(db, "StrangerT047c");
-    const box = await insertBox(db, owner.id, "Caja extraño T047");
+    const box = await insertBox(db, owner.id, "Caja extraño");
 
     await expect(
       assertPermission(db, stranger.id, box.id, "view:transactions"),
@@ -279,7 +279,7 @@ describe("assertPermission (T047)", () => {
   });
 });
 
-describe("requireBoxAccess (T047)", () => {
+describe("requireBoxAccess", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {
@@ -369,7 +369,7 @@ describe("requireBoxAccess (T047)", () => {
   });
 });
 
-describe("seeds de box_access (T047)", () => {
+describe("seeds de box_access", () => {
   it("grantAccess inserta filas consistentes (sanity de los seeds)", async () => {
     const { db: sanityDb, migrateOnce: migrate } = createTestDb();
     await migrate();

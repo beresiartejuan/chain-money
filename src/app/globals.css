@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Tema de marca (T103b): la app entera usa la identidad de la landing
+ * Tema de marca: la app entera usa la identidad de la landing
  * (docs/images/hero.png) — base verde-negra casi pura, superficies
  * levantadas y un único acento verde-agua. Es dark-first: hay UNA paleta,
  * los componentes no definen variantes `dark:`.

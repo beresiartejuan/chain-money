@@ -74,8 +74,8 @@ function hasUnsafeUrlChars(raw: string): boolean {
 }
 
 /**
- * Validación del destino del query param `next` del login (T038; el middleware
- * lo setea en T040). Solo se aceptan rutas internas; cualquier otro valor cae
+ * Validación del destino del query param `next` del login (el middleware
+ * lo setea el proxy). Solo se aceptan rutas internas; cualquier otro valor cae
  * en `fallback`, para no convertir el parámetro en un open redirect.
  *
  * Defensa en capas:

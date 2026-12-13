@@ -24,7 +24,7 @@ import {
 import { parsePermissionsJson as parsePermissions } from "@/server/permissions/access";
 
 /**
- * T043/T044/T045 — listado, detalle con 404 oculto y renombre (solo owner)
+ * listado, detalle con 404 oculto y renombre (solo owner)
  * contra DB real (SQLite temporal con las migraciones de `drizzle/`). El
  * service es puro respecto al request: recibe la db y el userId, así que se
  * testa directo; la capa de sesión vive en `actions.ts` y no se cubre acá.
@@ -133,7 +133,7 @@ describe("parsePermissions (helper compartido)", () => {
   });
 });
 
-describe("listBoxes (T043)", () => {
+describe("listBoxes", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {
@@ -368,7 +368,7 @@ describe("listBoxes (T043)", () => {
   });
 });
 
-describe("getBox (T044)", () => {
+describe("getBox", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {
@@ -468,7 +468,7 @@ describe("getBox (T044)", () => {
   });
 });
 
-describe("renameBox (T045)", () => {
+describe("renameBox", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

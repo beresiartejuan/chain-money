@@ -7,7 +7,7 @@ import { createBrowserBoxSync } from "@/lib/client/box-sync";
 import { currencyExponent } from "@/lib/currency";
 
 /**
- * T080 — Balance del hero con caché incremental del cliente.
+ * Balance del hero con caché incremental del cliente.
  *
  * El server entrega el balance autoritativo (`serverBalanceMinor`) en cada
  * render; este componente además corre `syncBox` en el navegador: la

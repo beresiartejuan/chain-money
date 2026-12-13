@@ -23,13 +23,13 @@ import { type LoginInput, loginSchema } from "@/lib/validation/auth";
 import { type AuthActionResult, login } from "@/server/auth/actions";
 
 /**
- * T038 — Formulario de login.
+ * Formulario de login.
  *
  * - Validación client con `loginSchema` (mensajes por campo).
  * - `invalid_credentials` → un único banner genérico: nunca se distingue si
  *   falló el email o el password.
  * - `rate_limited` → mensaje con la espera (`retryAfterMs` de la action).
- * - Query param `next` (lo setea el middleware en T040): tras loguear,
+ * - Query param `next` (lo setea el proxy): tras loguear,
  *   redirige a esa ruta interna; los destinos no seguros caen en
  *   `/dashboard`.
  */

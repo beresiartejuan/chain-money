@@ -13,7 +13,7 @@ import {
 } from "@/server/tokens/actions";
 
 /**
- * T078 — Formulario de canje de tokens (`/redeem`).
+ * Formulario de canje de tokens (`/redeem`).
  *
  * - Input para pegar el token crudo (base64url de 43 chars). Feedback de
  *   formato SOFT: si el largo no es 43 o hay caracteres inválidos se muestra

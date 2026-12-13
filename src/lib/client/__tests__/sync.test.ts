@@ -1,8 +1,8 @@
 /**
- * Tests de `syncBox` (T067) y del resync ante cursor inválido (T068).
+ * Tests de `syncBox` y del resync ante cursor inválido.
  *
  * Todo corre con dependencias en memoria: un `SyncStorage` sobre un `Map`
- * y un `fetchPage` que simula el endpoint incremental de T062 (páginas,
+ * y un `fetchPage` que simula el endpoint incremental (páginas,
  * `hasMore`, cursor por orden de tupla). Sin red, sin DB, sin navegador.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -168,7 +168,7 @@ describe("isInvalidCursorError", () => {
   });
 });
 
-describe("T067 — primera sync descarga todo y persiste", () => {
+describe("primera sync descarga todo y persiste", () => {
   it("pagina un delta de 2 páginas, aplica el balance y guarda el estado", async () => {
     const transactions = [
       tx("a", "deposit", 1000, 1000),
@@ -231,7 +231,7 @@ describe("T067 — primera sync descarga todo y persiste", () => {
   });
 });
 
-describe("T067 — sync incremental sin cambios y con N nuevas", () => {
+describe("sync incremental sin cambios y con N nuevas", () => {
   it("segunda sync sin cambios pide desde el cursor y descarga 0", async () => {
     const transactions = [
       tx("a", "deposit", 1000, 1000),
@@ -313,7 +313,7 @@ describe("T067 — sync incremental sin cambios y con N nuevas", () => {
   });
 });
 
-describe("T067 — paginación completa", () => {
+describe("paginación completa", () => {
   it("encadena páginas hasta hasMore false con el cursor avanzando", async () => {
     // 7 depósitos de 100, páginas de 3 → 3 páginas (3 + 3 + 1).
     const transactions = Array.from({ length: 7 }, (_, index) =>
@@ -362,7 +362,7 @@ describe("T067 — paginación completa", () => {
   });
 });
 
-describe("T068 — cursor corrupto en storage → full resync", () => {
+describe("cursor corrupto en storage → full resync", () => {
   it("descarta el estado viejo, sincroniza desde cero y persiste el nuevo", async () => {
     const transactions = [
       tx("a", "deposit", 700, 1000),
@@ -441,7 +441,7 @@ describe("T068 — cursor corrupto en storage → full resync", () => {
     const server = fakeServer(transactions, { pageSize: 2 });
     const { storage } = memoryStorage({
       [BOX_ID]: {
-        // Cursor corrupto a propósito: fuerza el full resync (T068).
+        // Cursor corrupto a propósito: fuerza el full resync.
         cursor: "no-valido",
         balanceMinor: 12345,
         transactionCount: 99,
@@ -460,7 +460,7 @@ describe("T068 — cursor corrupto en storage → full resync", () => {
   });
 });
 
-describe("T068 — server rechaza el cursor → UN resync", () => {
+describe("server rechaza el cursor → UN resync", () => {
   it("resincroniza una vez desde el inicio y termina ok", async () => {
     const transactions = [
       tx("a", "deposit", 1000, 1000),
@@ -521,7 +521,7 @@ describe("T068 — server rechaza el cursor → UN resync", () => {
   });
 });
 
-describe("T067/T068 — errores de red", () => {
+describe("errores de red", () => {
   it("propaga el error sin perder el estado guardado", async () => {
     const saved = applyTransactions(emptyBalanceState(), [
       tx("a", "deposit", 700, 1000),

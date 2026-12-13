@@ -1,5 +1,5 @@
 /**
- * Adapters reales de la caché incremental (T080): conectan `createBoxSync`
+ * Adapters reales de la caché incremental: conectan `createBoxSync`
  * (`./sync.ts`) con `localStorage` y con `GET /api/boxes/[boxId]/transactions`.
  *
  * Cliente-safe: no importa nada de server. Las dependencias del entorno
@@ -130,7 +130,7 @@ async function rejectsCursor(
 
 /**
  * `FetchPage` real: llama al endpoint incremental con los params que emite
- * `syncBox`. Cursor rechazado → `InvalidCursorError` (resync T068); otro
+ * `syncBox`. Cursor rechazado → `InvalidCursorError` (resync completo); otro
  * fallo → `SyncRequestError`/error de red, que propaga sin reintentos.
  */
 export function createFetchPage(

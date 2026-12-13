@@ -18,7 +18,7 @@ import {
 import { createTransaction } from "@/server/transactions/service";
 
 /**
- * T055 — creación de transacciones contra DB real (SQLite temporal con las
+ * creación de transacciones contra DB real (SQLite temporal con las
  * migraciones de `drizzle/`). El service es puro respecto al request: recibe
  * la db y el userId, así que se testa directo; la capa de sesión vive en
  * `actions.ts`/`session.ts` y no se cubre acá.
@@ -92,7 +92,7 @@ async function insertAccess(
   });
 }
 
-describe("createTransaction (T055)", () => {
+describe("createTransaction", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {
@@ -137,7 +137,7 @@ describe("createTransaction (T055)", () => {
       name: "Gastos",
       currency: "EUR",
     });
-    // La regla de balance de T058 exige balance suficiente para withdraw.
+    // La regla de balance exige balance suficiente para withdraw.
     await createTransaction(db, owner.id, box.id, {
       type: "deposit",
       amount: "10",

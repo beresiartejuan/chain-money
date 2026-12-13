@@ -16,7 +16,7 @@ import { Modal } from "./modal";
 import { PrimaryButton } from "./ui";
 
 /**
- * T071 — Diálogo de renombrado de alcancía (solo se renderiza para el
+ * Diálogo de renombrado de alcancía (solo se renderiza para el
  * owner; los guests no ven el botón que lo abre).
  *
  * - Validación client 1–80 (trim): mensajes sin roundtrip.

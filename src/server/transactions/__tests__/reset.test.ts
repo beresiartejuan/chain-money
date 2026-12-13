@@ -12,10 +12,10 @@ import {
 import { insertAccess, insertUser, sumBalance } from "./helpers";
 
 /**
- * T059 — `resetBox`: resetea el balance a 0 con UNA transacción `reset`,
+ * `resetBox`: resetea el balance a 0 con UNA transacción `reset`,
  * dentro de una transacción de DB. El historial nunca se borra (el reset es
  * un evento más, con autor y timestamp), el balance se calcula con la misma
- * fórmula de T058, y el no-op con balance 0 (base de T060, idempotencia) no
+ * fórmula de saldo, y el no-op con balance 0 (idempotencia) no
  * inserta nada.
  */
 
@@ -24,7 +24,7 @@ import { insertAccess, insertUser, sumBalance } from "./helpers";
 // `create-box.test.ts`). Vitest hoistea `vi.mock` al tope del archivo.
 vi.mock("server-only", () => ({}));
 
-describe("resetBox (T059)", () => {
+describe("resetBox", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {
@@ -79,7 +79,7 @@ describe("resetBox (T059)", () => {
     expect(resetTx?.createdBy).toBe(owner.id);
   });
 
-  it("la tx reset lleva amountMinor = -(balance previo) también con balance negativo (robustez, cf. T061)", async () => {
+  it("la tx reset lleva amountMinor = -(balance previo) también con balance negativo (robustez)", async () => {
     const owner = await insertUser(db);
     const box = await createBox(db, owner.id, {
       name: "Reset neg",
@@ -121,7 +121,7 @@ describe("resetBox (T059)", () => {
     expect(resetTx?.createdBy).toBe(owner.id);
   });
 
-  it("balance ya en 0 → no inserta nada (no-op, base de T060)", async () => {
+  it("balance ya en 0 → no inserta nada (no-op)", async () => {
     const owner = await insertUser(db);
     const box = await createBox(db, owner.id, {
       name: "Reset 0",

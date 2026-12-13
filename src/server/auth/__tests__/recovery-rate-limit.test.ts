@@ -7,7 +7,7 @@ import { InvalidCredentialsError, RateLimitError } from "@/server/errors";
 import { resetRateLimit } from "@/server/rate-limit";
 
 /**
- * T036 — rate limit del recovery: key `recover:{email}`, 5 intentos por
+ * rate limit del recovery: key `recover:{email}`, 5 intentos por
  * 10 minutos. El bloqueo es un `RateLimitError` (`code: "rate_limited"` con
  * `retryAfterMs`), distinto del `invalid_credentials` genérico, para que la
  * UI pueda mostrar "esperá". Sin sleeps reales: fake timers fingen
@@ -25,7 +25,7 @@ const WINDOW_MS = 600_000;
 const WRONG_PHRASE =
   "lunes-martes-miercoles-jueves-viernes-sabado-domingo-enero-febrero-marzo-abril-mayo";
 
-describe("recoverAccount rate limit (T036)", () => {
+describe("recoverAccount rate limit", () => {
   const { db, migrateOnce } = createTestDb();
   const key = encodeEncryptionKeyForTests();
   let registeredPhrase: string;

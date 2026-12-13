@@ -17,7 +17,7 @@ import {
 } from "@/server/errors";
 
 /**
- * Server actions de recuperación (T034/T035/T036), capa delgada sobre
+ * Server actions de recuperación, capa delgada sobre
  * `recovery.ts`. Igual que `actions.ts`: validan/autentican lo que depende
  * del request (sesión via `withCurrentUser`, key via `decodeEncryptionKey`)
  * y delegan la lógica de DB al service puro. Devuelven resultados tipados y
@@ -72,7 +72,7 @@ function requireEncryptionKey(): Buffer {
 }
 
 /**
- * Revela la frase de recuperación del usuario autenticado (T034). Exige
+ * Revela la frase de recuperación del usuario autenticado. Exige
  * sesión activa: sin sesión devuelve `unauthorized` y jamás llega a leer la
  * frase. Rate limit 3/hora por usuario, con auditoría server-side de
  * timestamp + userId (la frase nunca se loguea).
@@ -112,7 +112,7 @@ export async function revealRecoveryPhrase(): Promise<RevealRecoveryPhraseAction
 }
 
 /**
- * Recupera la cuenta con email + frase + nuevo password (T035/T036). Reset
+ * Recupera la cuenta con email + frase + nuevo password. Reset
  * de password y borrado de todas las sesiones. Email inexistente, frase
  * incorrecta y cuentas sin frase guardada devuelven el mismo
  * `invalid_credentials`; el exceso de intentos (5/10 min por email) devuelve

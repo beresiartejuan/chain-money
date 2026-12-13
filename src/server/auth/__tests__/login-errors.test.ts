@@ -7,22 +7,22 @@ import { resetRateLimit } from "@/server/rate-limit";
 import { rateLimitKey } from "@/server/rate-limits";
 
 /**
- * T029 — errores genéricos en login. Email inexistente y password incorrecto
+ * errores genéricos en login. Email inexistente y password incorrecto
  * deben producir exactamente el mismo error: mismo tipo, mismo `code`
  * estable y mismo mensaje (la UI compara códigos, nunca mensajes, pero el
  * mensaje también es idéntico para que cualquier log/respuesta sea igual).
  * Además el timing se empareja con un `verifyPassword` dummy cuando el email
  * no existe, para no filtrar por duración.
  *
- * T085 — con el rate limit integrado en `loginUser` (5/min por email), este
+ * con el rate limit integrado en `loginUser` (5/min por email), este
  * archivo resetea la ventana en el `beforeEach` (el test de timing hace 5+5
  * logins con los mismos emails) y agrega un único test de integración del
- * bloqueo, criterio de T030 aún sin cubrir para login.
+ * bloqueo, criterio aún sin cubrir para login.
  */
 
 vi.mock("server-only", () => ({}));
 
-describe("login errores genéricos (T029)", () => {
+describe("login errores genéricos", () => {
   const { db, migrateOnce } = createTestDb();
 
   const EMAIL = "timing@example.com";
@@ -30,7 +30,7 @@ describe("login errores genéricos (T029)", () => {
   const GHOST_EMAIL = "ghost@example.com";
   const WRONG_PASSWORD = "password-equivocado";
 
-  // El service aplica rate limit por email (5/min) desde T085: el test de
+  // El service aplica rate limit por email (5/min): el test de
   // timing hace 5+5 logins con los mismos emails, así que cada test abre con
   // la ventana limpia para no agotar el cupo ni arrastrar el contador.
   beforeEach(async () => {
@@ -124,7 +124,7 @@ describe("login errores genéricos (T029)", () => {
     expect(diff).toBeLessThan(TOLERANCE_MS);
   });
 
-  it("6to intento en la ventana → RateLimitError (rate limit de login, T030)", async () => {
+  it("6to intento en la ventana → RateLimitError (rate limit de login)", async () => {
     // El beforeEach ya dejó la ventana limpia. 5 intentos (fallidos) con
     // cupo, el 6to agota la ventana y se bloquea con el error específico.
     // Sin fake timers: cada verify scrypt tarda ~100ms y la ventana real es

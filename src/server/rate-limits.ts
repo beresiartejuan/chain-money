@@ -1,6 +1,6 @@
 /**
- * T083 — única fuente de los rate limits de los endpoints sensibles
- * (T030/T036/T050). Cada punto declara acá su `limit`, su ventana y el
+ * única fuente de los rate limits de los endpoints sensibles
+ *. Cada punto declara acá su `limit`, su ventana y el
  * prefijo de key que consume `checkRateLimit` (`src/server/rate-limit.ts`).
  *
  * Los valores son los vigentes; NO se ajustan acá sin revisar los tests que
@@ -11,7 +11,7 @@
  *
  * Consumidores:
  * - login (key `login:{email}`, 5/min): primitiva y key definidas acá; su
- *   integración en el flujo de login corresponde a T030 (el limiter ya está
+ *   integración en el flujo de login corresponde al rate limit de login (el limiter ya está
  *   activo en recovery y redeem).
  * - `src/server/auth/recovery.ts`: `recoverAccount` (recover) y
  *   `revealRecoveryPhrase` (reveal).
@@ -30,7 +30,7 @@ export type RateLimitName = keyof typeof RATE_LIMITS;
 /**
  * Construye la key de rate limit para el punto `name` con su identificador
  * (email o userId según el endpoint): `${keyPrefix}:${identifier}`. Las keys
- * generadas son idénticas a las usadas hasta T083 (`login:{email}`,
+ * generadas son idénticas a las usadas hasta consolidarlos (`login:{email}`,
  * `recover:{email}`, `reveal:{userId}`, `redeem:{userId}`), así que los
  * tests que las construyen con literales siguen apuntando al mismo contador.
  */

@@ -13,7 +13,7 @@ import { resetRateLimit } from "@/server/rate-limit";
 import { createToken, redeemToken } from "@/server/tokens/service";
 
 /**
- * Rutas de carrera y de datos inconsistente de `redeemToken` (T050/T051)
+ * Rutas de carrera y de datos inconsistente de `redeemToken`
  * que la suite principal no alcanza (requieren que el mundo cambie entre el
  * read inicial y el `BEGIN IMMEDIATE`):
  *
@@ -31,7 +31,7 @@ import { createToken, redeemToken } from "@/server/tokens/service";
 
 vi.mock("server-only", () => ({}));
 
-describe("redeemToken — carreras y datos inconsistente (T050/T051)", () => {
+describe("redeemToken — carreras y datos inconsistente", () => {
   const { db, migrateOnce } = createTestDb();
   let owner: { id: string };
   let guest: { id: string };

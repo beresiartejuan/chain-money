@@ -7,7 +7,7 @@ import { createBox } from "@/server/boxes/service";
 import { insertAccess, insertRawTransaction, insertUser } from "./helpers";
 
 /**
- * T062/T064 — test HTTP del Route Handler con mocks mínimos (patrón de la
+ * test HTTP del Route Handler con mocks mínimos (patrón de la
  * suite): `server-only` stubbed (Vitest corre en Node), `next/headers`
  * mockeado para la cookie de sesión y `@/server/auth/session` mockeado
  * para resolver el usuario contra la MISMA DB de test (el flujo real de
@@ -97,7 +97,7 @@ function makeParams(boxId: string): { params: Promise<{ boxId: string }> } {
   return { params: Promise.resolve({ boxId }) };
 }
 
-describe("GET /api/boxes/[boxId]/transactions (T062/T064 HTTP)", () => {
+describe("GET /api/boxes/[boxId]/transactions (HTTP)", () => {
   const { db, client, migrateOnce, url } = createTestDb();
 
   beforeAll(async () => {
@@ -322,7 +322,7 @@ describe("GET /api/boxes/[boxId]/transactions (T062/T064 HTTP)", () => {
     expect(missing.status).toBe(404);
   });
 
-  it("cursor inválido → 400 (el cliente resincroniza, cf. T068)", async () => {
+  it("cursor inválido → 400 (el cliente resincroniza)", async () => {
     const { owner, box } = await seedWorld();
     await loginAs(db, owner.id);
 
@@ -374,7 +374,7 @@ describe("GET /api/boxes/[boxId]/transactions (T062/T064 HTTP)", () => {
     expect(body2.nextCursor).toBeNull();
     expect(body2.transactions.map((tx) => tx.id)).toEqual([c.id]);
 
-    // makeCursor roundtrip: el cursor entregado es re-decodificable (T009).
+    // makeCursor roundtrip: el cursor entregado es re-decodificable.
     expect(makeCursor(T0 + 1000, b.id)).toBe(body1.nextCursor);
   });
 

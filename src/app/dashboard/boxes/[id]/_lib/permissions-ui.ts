@@ -2,7 +2,7 @@ import type { EffectiveAccess } from "@/server/permissions/access";
 import { hasPermission } from "@/server/permissions/access";
 
 /**
- * T079 — Mapeo permisos efectivos → qué muestra la vista de una alcancía.
+ * Mapeo permisos efectivos → qué muestra la vista de una alcancía.
  *
  * Función pura (sin React ni DB): la page la usa para decidir el render y los
  * tests fijan la matriz completa (owner / guest view / view+create / todos),

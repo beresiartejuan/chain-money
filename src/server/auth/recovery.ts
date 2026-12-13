@@ -21,7 +21,7 @@ import { checkRateLimit } from "@/server/rate-limit";
 import { RATE_LIMITS, rateLimitKey } from "@/server/rate-limits";
 
 /**
- * Lógica de recuperación de cuenta (T034/T035/T036). Igual que `service.ts`:
+ * Lógica de recuperación de cuenta. Igual que `service.ts`:
  * pura respecto al request — cada función recibe la db por parámetro y no
  * toca cookies (`next/headers`), así que es testeable con una DB real y
  * reutilizable desde actions, Route Handlers o jobs. `recovery-actions.ts`
@@ -47,7 +47,7 @@ export type RecoverAccountResult = {
 };
 
 /**
- * Rate limits de este módulo, consolidados en `@/server/rate-limits` (T083).
+ * Rate limits de este módulo, consolidados en `@/server/rate-limits`.
  * Re-exportados con su nombre histórico: los tests los importan de acá
  * (`REVEAL_LIMIT`, `REVEAL_WINDOW_MS`), y quedan en un solo lugar para el
  * resto del código que ya consume estas constantes.
@@ -74,12 +74,12 @@ function assertEncryptionKeyShape(key: Buffer): void {
 
 /**
  * Revela la frase de recuperación del usuario autenticado `userId`
- * (T034, caso "me la guardé mal").
+ * (caso "me la guardé mal").
  *
  * Orden intencional: primero el rate limit (3/hora por usuario), después
  * lookup + decrypt. Así un usuario bloqueado no consume decrypts y el
  * contador corre aunque la cuenta no tenga frase guardada (registros
- * previos a T033): el endpoint existe igual y no regala el estado de la
+ * anterior a la frase de recuperación): el endpoint existe igual y no regala el estado de la
  * cuenta.
  *
  * Auditoría simple (MVP sin tabla): log server-side de timestamp + userId.
@@ -93,7 +93,7 @@ function assertEncryptionKeyShape(key: Buffer): void {
  *   `Date.now()` (separado para poder controlarlo en tests).
  * @throws RateLimitError si ya hizo 3 reveals en la hora en curso.
  * @throws NoRecoveryPhraseError si la cuenta no tiene frase guardada
- *   (registro previo a T033).
+ *   (registro anterior a la frase de recuperación).
  * @throws RecoveryPhraseUnreadableError si el decrypt falla (payload
  *   alterado o key incorrecta): el AeadError crudo nunca escapa.
  */
@@ -145,14 +145,14 @@ export async function revealRecoveryPhrase(
 
 /**
  * Recupera la cuenta con email + frase de recuperación + nuevo password
- * (T035/T036): reset de password y borrado de TODAS las sesiones.
+ *: reset de password y borrado de TODAS las sesiones.
  *
  * Flujo: validación → rate limit por email (5/10 min) → lookup → verificación
  * de la frase → reset de password + delete de sesiones (atómicos, en una
  * misma transacción).
  *
  * Email inexistente, frase incorrecta y `recoveryPhraseHash` null (cuenta
- * previa a T033) producen exactamente el mismo `InvalidCredentialsError`
+ * anterior a la frase de recuperación) producen exactamente el mismo `InvalidCredentialsError`
  * que login: no se revela cuál de los tres falló ni si el email existe.
  *
  * La frase NO se regenera ni se re-encripta en el recovery (decisión de
@@ -186,7 +186,7 @@ export async function recoverAccount(
   }
   const data: RecoverInput = parsed.data;
 
-  // 2. Rate limit por email (T036): frena la fuerza bruta de frases.
+  // 2. Rate limit por email: frena la fuerza bruta de frases.
   const limit = await checkRateLimit(
     db,
     rateLimitKey("recover", data.email),
@@ -209,7 +209,7 @@ export async function recoverAccount(
   }
 
   // 4. Verificación constant-time del hash de la frase normalizada.
-  //    Hash null (cuenta previa a T033) → mismo error genérico.
+  //    Hash null (cuenta anterior a la frase de recuperación) → mismo error genérico.
   if (user.recoveryPhraseHash === null) {
     throw new InvalidCredentialsError();
   }

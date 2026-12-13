@@ -13,7 +13,7 @@ import {
 } from "@/server/transactions/actions";
 
 /**
- * T075 — Botón "Reset" con confirmación (solo con `reset:box`; la page
+ * Botón "Reset" con confirmación (solo con `reset:box`; la page
  * decide si renderizarlo).
  *
  * - Abre un modal mostrando el balance que va a anularse ("Van a quedar en
@@ -43,7 +43,7 @@ export function ResetBox({
   const [done, setDone] = useState<string | null>(null);
 
   // Con signo y miles agrupados: el reset también aplica a un balance
-  // negativo (T061).
+  // negativo.
   const formattedBalance = formatMinorUnitsDisplay(balanceMinor, exponent);
 
   function handleOpen(): void {

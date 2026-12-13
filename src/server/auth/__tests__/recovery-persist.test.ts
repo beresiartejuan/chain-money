@@ -8,7 +8,7 @@ import { encodeEncryptionKeyForTests } from "@/server/auth/__tests__/helpers";
 import { registerUser } from "@/server/auth/service";
 
 /**
- * T033 — persistencia de la frase de recuperación en registro. La frase cruda
+ * persistencia de la frase de recuperación en registro. La frase cruda
  * NUNCA llega a la DB: solo su hash SHA-256 (de la normalizada, en
  * minúsculas) y su versión AES-256-GCM roundtrip-able con la key. La frase
  * cruda viaja una sola vez en el retorno de `registerUser`, para la UI
@@ -23,7 +23,7 @@ const VALID_REGISTER = {
   name: "Phrase User",
 };
 
-describe("recovery phrase persistida (T033)", () => {
+describe("recovery phrase persistida", () => {
   const { db, migrateOnce } = createTestDb();
   const key = encodeEncryptionKeyForTests();
 

@@ -26,7 +26,7 @@ import {
 import { resetRateLimit } from "@/server/rate-limit";
 
 /**
- * T034 — `revealRecoveryPhrase`: el usuario autenticado puede volver a ver
+ * `revealRecoveryPhrase`: el usuario autenticado puede volver a ver
  * su frase (caso "me la guardé mal"), con rate limit estricto (3/hora por
  * usuario) y auditoría simple. El service es puro (db + userId + key); la
  * sesión la resuelve `recovery-actions.ts` y no se cubre aquí. El tiempo de
@@ -36,7 +36,7 @@ import { resetRateLimit } from "@/server/rate-limit";
 
 vi.mock("server-only", () => ({}));
 
-describe("revealRecoveryPhrase (T034)", () => {
+describe("revealRecoveryPhrase", () => {
   const { db, migrateOnce } = createTestDb();
   const key = encodeEncryptionKeyForTests();
 
@@ -76,7 +76,7 @@ describe("revealRecoveryPhrase (T034)", () => {
     await resetRateLimit(db, `reveal:${user.id}`);
   });
 
-  it("usuario sin frase guardada (cuenta pre-T033) → NoRecoveryPhraseError", async () => {
+  it("usuario sin frase guardada (cuenta anterior a la frase de recuperación) → NoRecoveryPhraseError", async () => {
     const { user } = await registerUser(
       db,
       {
@@ -86,7 +86,7 @@ describe("revealRecoveryPhrase (T034)", () => {
       },
       key,
     );
-    // Simula una cuenta creada antes de T033: sin frase persistida.
+    // Simula una cuenta creada antes de sin frase persistida.
     await db
       .update(users)
       .set({ recoveryPhraseEncrypted: null, recoveryPhraseHash: null })

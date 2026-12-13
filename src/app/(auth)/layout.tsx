@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { PiggyMark } from "@/app/_components/piggy-mark";
 
 /**
- * Layout compartido por las páginas de auth (T037/T038/T039): route group
+ * Layout compartido por las páginas de auth: route group
  * `(auth)`, sin efecto en la URL. Card centrada en pantalla completa.
  */
 export const metadata: Metadata = {

@@ -11,7 +11,7 @@ import {
 import { insertAccess, insertRawTransaction, insertUser } from "./helpers";
 
 /**
- * T064 — matriz de acceso del endpoint incremental, service-level (sin
+ * matriz de acceso del endpoint incremental, service-level (sin
  * HTTP). El Route Handler solo agrega requireCurrentUser (401) y el
  * mapeo de errores a status; el gate de permisos es el MISMO patrón de
  * las actions de dominio: `requireBoxAccess` + `hasPermission`, ya
@@ -36,7 +36,7 @@ import { insertAccess, insertRawTransaction, insertUser } from "./helpers";
 // archivo.
 vi.mock("server-only", () => ({}));
 
-describe("getTransactionsWithAccess (T064)", () => {
+describe("getTransactionsWithAccess", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {
@@ -206,7 +206,7 @@ describe("getTransactionsWithAccess (T064)", () => {
     ]);
   });
 
-  it("makeCursor/parseCursor roundtrip del nextCursor (contrato T009)", async () => {
+  it("makeCursor/parseCursor roundtrip del nextCursor", async () => {
     const owner = await insertUser(db);
     const { box } = await seedBoxWithTransactions(owner.id);
 

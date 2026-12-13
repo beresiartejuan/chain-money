@@ -14,7 +14,7 @@ import { NotFoundError, PermissionError } from "@/server/errors";
 import { createToken, listTokens } from "@/server/tokens/service";
 
 /**
- * T053 — `listTokens` contra DB real (SQLite temporal con las migraciones
+ * `listTokens` contra DB real (SQLite temporal con las migraciones
  * de `drizzle/`). Reglas:
  * - **Solo owner** (extraño → 404, guest → 403).
  * - El payload NUNCA incluye el hash del token ni el token crudo: la única
@@ -126,7 +126,7 @@ function collectStrings(value: unknown): string[] {
   return [];
 }
 
-describe("listTokens (T053)", () => {
+describe("listTokens", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

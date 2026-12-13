@@ -6,7 +6,7 @@ import { createBox } from "@/server/boxes/service";
 import { LimitReachedError } from "@/server/errors";
 
 /**
- * Reintentos ante `SQLITE_BUSY` en `createBox` (T041/T042): el service
+ * Reintentos ante `SQLITE_BUSY` en `createBox`: el service
  * envuelve el chequeo de límite + insert en `BEGIN IMMEDIATE`; si otra
  * transacción sostiene el lock, el driver lanza con `code = "SQLITE_BUSY"`
  * (o dentro de la cadena de `cause`) y el loop reintenta hasta
@@ -29,7 +29,7 @@ function busyError(): Error {
   });
 }
 
-describe("createBox — retry ante SQLITE_BUSY (T041/T042)", () => {
+describe("createBox — retry ante SQLITE_BUSY", () => {
   const { db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

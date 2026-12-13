@@ -3,9 +3,9 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * T082 — auditoría anti-edición/borrado a nivel superficie de API. La
+ * auditoría anti-edición/borrado a nivel superficie de API. La
  * inmutabilidad de las filas de `transactions` ya está enforceada y testeada
- * a nivel DB (T022, triggers); acá se verifica que ni las actions ni el
+ * a nivel DB (triggers); acá se verifica que ni las actions ni el
  * service de transacciones exponen ninguna función de edición/borrado
  * (`updateTransaction`/`deleteTransaction` ni variantes): si alguien añadiera
  * un export de ese estilo, este test lo detecta en `pnpm test`.
@@ -37,7 +37,7 @@ function exportedRuntimeNames(relativePath: string): string[] {
   return names;
 }
 
-describe("immutability audit: API de transacciones (T082)", () => {
+describe("immutability audit: API de transacciones", () => {
   it("actions.ts no exporta nada tipo update/delete de transacciones", () => {
     const names = exportedRuntimeNames("src/server/transactions/actions.ts");
     expect(names.length).toBeGreaterThan(0); // el archivo existe y exporta

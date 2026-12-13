@@ -16,7 +16,7 @@ import { InvalidCredentialsError, ValidationError } from "@/server/errors";
 import { resetRateLimit } from "@/server/rate-limit";
 
 /**
- * T035 — flujo `recoverAccount` contra DB real: reset de password con frase
+ * flujo `recoverAccount` contra DB real: reset de password con frase
  * de recuperación + nuevo password, y borrado de TODAS las sesiones previas.
  * Email inexistente, frase incorrecta y cuentas sin frase guardada comparten
  * el MISMO error genérico (`invalid_credentials`), igual que login: no se
@@ -33,7 +33,7 @@ const NEW_PASSWORD = "password-nuevo-seguro";
 const WRONG_PHRASE =
   "lunes-martes-miercoles-jueves-viernes-sabado-domingo-enero-febrero-marzo-abril-mayo";
 
-describe("recoverAccount (T035)", () => {
+describe("recoverAccount", () => {
   const { db, migrateOnce } = createTestDb();
   const key = encodeEncryptionKeyForTests();
   let registeredPhrase: string;
@@ -192,7 +192,7 @@ describe("recoverAccount (T035)", () => {
     await resetRateLimit(db, `recover:${EMAIL}`);
   });
 
-  it("cuenta sin frase guardada (pre-T033) → mismo error genérico", async () => {
+  it("cuenta sin frase guardada (anterior a la frase de recuperación) → mismo error genérico", async () => {
     const noPhraseEmail = "sinfrase-recover@example.com";
     const { user } = await registerUser(
       db,

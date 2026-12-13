@@ -6,7 +6,7 @@ import { decodeEncryptionKey } from "../encryption-key";
 vi.mock("server-only", () => ({}));
 
 /**
- * `decodeEncryptionKey` (T033): decodifica `ENCRYPTION_KEY` (base64) al
+ * `decodeEncryptionKey`: decodifica `ENCRYPTION_KEY` (base64) al
  * Buffer de 32 bytes que espera AES-256-GCM. Es una función pura (sin DB ni
  * request), así que se testa directo.
  *
@@ -16,7 +16,7 @@ vi.mock("server-only", () => ({}));
  * en runtime).
  */
 
-describe("decodeEncryptionKey (T033)", () => {
+describe("decodeEncryptionKey", () => {
   const ORIGINAL_ENCRYPTION_KEY = process.env.ENCRYPTION_KEY;
 
   afterEach(() => {

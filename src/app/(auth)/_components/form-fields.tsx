@@ -3,7 +3,7 @@
 import type { ComponentProps } from "react";
 
 /**
- * Componentes de formulario reutilizables para la UI de auth (T037–T039).
+ * Componentes de formulario reutilizables para la UI de auth.
  * Componentes cliente simples y sin estado: los formularios pasan label,
  * error y props del input. Estética Tailwind compartida con el layout
  * `(auth)`.

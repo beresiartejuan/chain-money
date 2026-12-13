@@ -8,7 +8,7 @@ import {
 } from "@/server/rate-limits";
 
 /**
- * T083 — smoke de cada rate limit consolidado: consume el cupo completo de
+ * smoke de cada rate limit consolidado: consume el cupo completo de
  * cada punto con su key real (`rateLimitKey`) y verifica que la llamada
  * siguiente se bloquea con `retryAfterMs > 0`. Es un smoke de la
  * configuración (números y keys), no de `checkRateLimit`, que tiene su suite
@@ -21,7 +21,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("rate-limits consolidados (T083)", () => {
+describe("rate-limits consolidados", () => {
   const { db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {
@@ -58,7 +58,7 @@ describe("rate-limits consolidados (T083)", () => {
     expect(rateLimitKey("redeem", "u1")).toBe("redeem:u1");
   });
 
-  it("los valores consolidados coinciden con los vigentes (T030/T036/T050)", () => {
+  it("los valores consolidados coinciden con los vigentes", () => {
     expect(RATE_LIMITS.login).toEqual({
       limit: 5,
       windowMs: 60_000,

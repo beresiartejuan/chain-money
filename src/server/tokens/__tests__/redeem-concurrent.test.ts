@@ -16,7 +16,7 @@ import { resetRateLimit } from "@/server/rate-limit";
 import { redeemRateLimitKey, redeemToken } from "@/server/tokens/service";
 
 /**
- * T051 — guard de canje concurrente. `redeemToken` ya es atómico (T050):
+ * guard de canje concurrente. `redeemToken` ya es atómico:
  * `BEGIN IMMEDIATE` + re-check de status + CAS
  * (`UPDATE ... WHERE status = 'active'`) dentro de la transacción. Estos
  * tests lo ejercitan bajo carrera: N `redeemToken` del MISMO token crudo
@@ -150,7 +150,7 @@ async function attemptRedeem(
   }
 }
 
-describe("redeemToken concurrente (T051)", () => {
+describe("redeemToken concurrente", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

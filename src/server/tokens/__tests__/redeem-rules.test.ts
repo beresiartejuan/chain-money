@@ -26,7 +26,7 @@ import {
 } from "@/server/tokens/service";
 
 /**
- * T054 — matriz consolidada de reglas de canje: la tabla completa de casos
+ * matriz consolidada de reglas de canje: la tabla completa de casos
  * de `redeemToken` en UN solo lugar (test parametrizado). Cada caso siembra
  * su propio estado (users/box/token con `newId` + emails aleatorios, así que
  * no hay colisiones de hash ni de rate limit entre casos) y se evalúa contra
@@ -151,7 +151,7 @@ function makeRawToken(seed: string): string {
   return createHash("sha256").update(seed, "utf8").digest("base64url");
 }
 
-/** La matriz completa de reglas de canje (T054), un caso por fila. */
+/** La matriz completa de reglas de canje, un caso por fila. */
 const cases: RedeemCase[] = [
   {
     name: "token activo válido → canjea (box_access creado)",
@@ -356,7 +356,7 @@ const cases: RedeemCase[] = [
   },
 ];
 
-describe("redeemToken — matriz de reglas de canje (T054)", () => {
+describe("redeemToken — matriz de reglas de canje", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   /** Key del último caso, para el `resetRateLimit` entre casos. */

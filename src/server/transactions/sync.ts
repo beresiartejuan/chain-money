@@ -12,18 +12,18 @@ import { hasPermission } from "@/server/permissions/access";
 import { requireBoxAccess } from "@/server/permissions/assert";
 
 /**
- * Sync incremental de transacciones (T062/T063/T064), pura respecto al
+ * Sync incremental de transacciones, pura respecto al
  * request: recibe la db y el `userId` por parámetro y no toca cookies
  * (`next/headers`), igual que el resto de los services. Así es testeable
  * con una DB real y reutilizable desde Route Handlers o jobs. El handler
  * (`src/app/api/boxes/[boxId]/transactions/route.ts`) es la capa delgada
  * que resuelve la sesión y mapea los errores de dominio a status HTTP.
  *
- * ## Contrato del delta (T062)
+ * ## Contrato del delta
  *
  * - Orden ASC por la tupla `(createdAt, id)`: es el orden natural para un
  *   delta incremental (el cursor avanza hacia el futuro) y garantiza orden
- *   determinista cuando dos transacciones comparten `createdAt` (T063). El
+ *   determinista cuando dos transacciones comparten `createdAt`. El
  *   índice `transactions_box_created_at_id_idx` sostiene exactamente este
  *   orden.
  * - Punto de partida (precedencia: `sinceTransactionId` > `since` >
@@ -31,7 +31,7 @@ import { requireBoxAccess } from "@/server/permissions/assert";
  *   - `sinceMs`: fecha-sola EXCLUSIVA en unix ms (`createdAt > sinceMs`).
  *     Acepta ISO 8601 o unix ms, pero esa conversión la hace el handler:
  *     el service ya recibe milisegundos.
- *   - `since`: cursor tupla `(createdAtMs, id)` (T009) — reanudación
+ *   - `since`: cursor tupla `(createdAtMs, id)` — reanudación
  *     exacta de una página: una tx con el mismo `createdAt` entra solo si
  *     su `id` desempata después del cursor (sin gaps ni duplicados).
  *   - `sinceTransactionId`: busca la tx EN la box y usa su `(createdAt,
@@ -68,7 +68,7 @@ export type GetTransactionsResult = {
   /** Página de transacciones, ASC por la tupla `(createdAt, id)`. */
   transactions: SyncTransaction[];
   /**
-   * Cursor opaco (T009) de la última tx de la página para pedir la
+   * Cursor opaco de la última tx de la página para pedir la
    * siguiente; `null` cuando esta página era la última (`hasMore: false`).
    */
   nextCursor: string | null;
@@ -206,7 +206,7 @@ export async function getTransactionsSince(
 
   const conditions = [eq(transactions.boxId, boxId)];
   if (since) {
-    // Reanudación por tupla (T063): una tx con el MISMO `createdAt` entra
+    // Reanudación por tupla: una tx con el MISMO `createdAt` entra
     // solo si su `id` desempata después del cursor — el walk por cursores
     // no pierde ni duplica transacciones con timestamps iguales.
     const tuplePredicate = or(
@@ -251,7 +251,7 @@ export async function getTransactionsSince(
 }
 
 /**
- * Variante del endpoint incremental con el gate de autorización (T064),
+ * Variante del endpoint incremental con el gate de autorización,
  * el mismo patrón que las actions de dominio (`requireBoxAccess` +
  * `hasPermission`):
  *

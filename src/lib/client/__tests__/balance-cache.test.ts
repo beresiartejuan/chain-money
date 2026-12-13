@@ -80,7 +80,7 @@ describe("balanceFromTransactions", () => {
   });
 });
 
-describe("T066 — reset handling", () => {
+describe("reset handling", () => {
   it("reset as the only tx of the delta zeroes the balance", () => {
     const state = applyTransactions(emptyBalanceState(), [
       tx("r1", "reset", 0, 5000),
@@ -126,7 +126,7 @@ describe("T066 — reset handling", () => {
   });
 });
 
-describe("T066 — empty deltas", () => {
+describe("empty deltas", () => {
   it("returns the exact same reference for an empty delta", () => {
     const state = applyTransactions(emptyBalanceState(), [
       tx("a", "deposit", 100, 1000),
@@ -155,7 +155,7 @@ describe("T066 — empty deltas", () => {
   });
 });
 
-describe("T066 — cursor and count persistence across applies", () => {
+describe("cursor and count persistence across applies", () => {
   it("chains cursor and accumulates count across sequential deltas", () => {
     let state = emptyBalanceState();
 

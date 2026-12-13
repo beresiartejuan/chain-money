@@ -131,7 +131,7 @@ export type RenameBoxActionResult =
     };
 
 /**
- * Renombra una alcancía (T045): solo el owner puede hacerlo (un guest con
+ * Renombra una alcancía: solo el owner puede hacerlo (un guest con
  * cualquier permiso recibe `forbidden`), y la box inexistente o ajena sin
  * relación responde `not_found` (no se filtra la existencia a extraños).
  */

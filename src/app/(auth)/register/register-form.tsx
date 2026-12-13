@@ -17,7 +17,7 @@ import { type RegisterInput, registerSchema } from "@/lib/validation/auth";
 import { type AuthActionResult, register } from "@/server/auth/actions";
 
 /**
- * T037 — Formulario de registro.
+ * Formulario de registro.
  *
  * Paso 1: name/email/password con validación client (`registerSchema`).
  * Paso 2: la frase de recuperación se muestra **una sola vez**. Vive solo en

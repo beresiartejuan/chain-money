@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * T070/T071 — Modal accesible base para los diálogos del dashboard
+ * Modal accesible base para los diálogos del dashboard
  * (crear/renombrar alcancía). Componente cliente mínimo: overlay visual +
  * panel centrado con `role="dialog"`/`aria-modal`, foco inicial en el
  * panel, cierre con Escape y con click fuera del panel (ambos vía listener

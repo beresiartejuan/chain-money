@@ -21,7 +21,7 @@ import { resetRateLimit } from "@/server/rate-limit";
 import { rateLimitKey } from "@/server/rate-limits";
 
 /**
- * T025/T026/T027/T029/T033 — lógica de auth contra DB real (SQLite temporal
+ * lógica de auth contra DB real (SQLite temporal
  * con las migraciones de `drizzle/`). El service es puro respecto al request:
  * recibe la db (y la key de encriptación para el registro) y no toca cookies,
  * así que se testa directo; la capa de cookies vive en `actions.ts`/

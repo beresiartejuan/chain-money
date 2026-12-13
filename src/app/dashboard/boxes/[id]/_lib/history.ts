@@ -1,6 +1,6 @@
 /**
- * Contrato compartido entre la page de detalle (server, T072) y el
- * componente de historial (cliente, T074). Módulo plano sin directivas:
+ * Contrato compartido entre la page de detalle (server) y el
+ * componente de historial (cliente). Módulo plano sin directivas:
  * ambos lados lo importan, así que no puede vivir dentro del archivo
  * `"use client"` (una page RSC no puede consumir exports de un módulo
  * cliente, solo referencias de componente).

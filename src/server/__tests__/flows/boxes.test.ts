@@ -22,7 +22,7 @@ import { createToken, redeemToken } from "@/server/tokens/service";
 import { createTransaction } from "@/server/transactions/service";
 
 /**
- * T088 — flujo del ciclo de alcancías contra DB real: límite de 5, rename,
+ * flujo del ciclo de alcancías contra DB real: límite de 5, rename,
  * list (own/shared + balances), moneda inmutable y concurrencia del límite.
  * Usa los services reales (boxes, tokens, transactions).
  */
@@ -32,7 +32,7 @@ vi.mock("server-only", () => ({}));
 
 const CURRENCIES = ["USD", "EUR", "ARS", "BRL", "CLP"];
 
-describe("flujo de alcancías (T088)", () => {
+describe("flujo de alcancías", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

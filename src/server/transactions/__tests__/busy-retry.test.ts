@@ -7,7 +7,7 @@ import { insertUser, sumBalance } from "./helpers";
 
 /**
  * Reintentos ante `SQLITE_BUSY` en `createTransaction` (withdraw) y
- * `resetBox` (T055–T059): ambos envuelven su escritura en `BEGIN IMMEDIATE`
+ * `resetBox`: ambos envuelven su escritura en `BEGIN IMMEDIATE`
  * y reintentan hasta `BUSY_RETRY_MAX_ATTEMPTS` ante contention del driver.
  * Lo mismo que `busy-retry.test.ts` de boxes: Proxy sobre la DB real que
  * falla las primeras N `transaction` con `code = "SQLITE_BUSY"` y delega el
@@ -26,7 +26,7 @@ function busyError(): Error {
   });
 }
 
-describe("transactions — retry ante SQLITE_BUSY (T055–T059)", () => {
+describe("transactions — retry ante SQLITE_BUSY", () => {
   const { db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

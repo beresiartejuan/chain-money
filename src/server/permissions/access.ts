@@ -4,7 +4,7 @@ import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import { boxAccess, type Permission, savingsBoxes } from "@/db/schema";
 
 /**
- * T046 — resolución de acceso efectivo: un solo lugar que responde qué puede
+ * resolución de acceso efectivo: un solo lugar que responde qué puede
  * hacer un usuario sobre una alcancía. Las partes puras (catálogo, unión de
  * conjuntos, parseo/serialización tolerante del JSON de `permissions`) viven
  * acá y se testean sin DB; `resolveEffectiveAccess` es la única función que

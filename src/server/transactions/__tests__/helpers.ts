@@ -10,7 +10,7 @@ import { newId } from "@/lib/ids";
 import type { createBox } from "@/server/boxes/service";
 
 /**
- * Helpers compartidos de los tests de transacciones (T057–T059): seed de
+ * Helpers compartidos de los tests de transacciones: seed de
  * user/box/access e inserciones directas para armar estados que el service
  * no permite crear por input (p. ej. transacciones `reset` manuales).
  * Patrón de `create-transaction.test.ts`.
@@ -103,9 +103,9 @@ export async function insertRawTransaction(
     counterparty?: string | null;
     note: string;
     createdBy: string;
-    /** Forzado para tests de sync (T063): default es server time. */
+    /** Forzado para tests de sync: default es server time. */
     createdAt?: number;
-    /** Forzado para tests de desempate por id (T063): default es UUIDv7. */
+    /** Forzado para tests de desempate por id: default es UUIDv7. */
     id?: string;
   },
 ): Promise<Transaction> {

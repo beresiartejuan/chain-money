@@ -40,7 +40,7 @@ import {
 vi.mock("server-only", () => ({}));
 
 /**
- * T090 — flujo completo de compartir contra DB real: token → canje →
+ * flujo completo de compartir contra DB real: token → canje →
  * visibilidad → atribución → límites de permisos → inmutabilidad del acceso
  * canjeado → carreras. Cada usuario canjea a lo sumo unas pocas veces para
  * no agotar el rate limit del canje (10/min por usuario).

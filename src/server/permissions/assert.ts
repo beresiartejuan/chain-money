@@ -17,7 +17,7 @@ import {
 } from "@/server/permissions/access";
 
 /**
- * T047 — gate único de autorización para todas las acciones de dominio.
+ * gate único de autorización para todas las acciones de dominio.
  * Puro respecto al request: recibe la db y el `userId` por parámetro (la
  * resolución de sesión vive en `src/server/auth/session.ts`, cuya
  * `requireCurrentUser` depende de cookies y no se re-exporta acá). Las

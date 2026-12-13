@@ -4,16 +4,16 @@
  * Conecta el caché puro de `balance-cache.ts` con dos dependencias inyectables:
  * un adapter de storage (dónde persistir el `BalanceState` entre sesiones,
  * p. ej. localStorage) y un adapter de red (`fetchPage`, que habla con el
- * endpoint incremental `GET /api/boxes/[boxId]/transactions` de T062). El
+ * endpoint incremental `GET /api/boxes/[boxId]/transactions`). El
  * módulo no importa nada de server ni DB: es cliente-safe y se testea con
- * storage en memoria y `fetchPage` mockeado; T080 le pasa los adapters reales.
+ * storage en memoria y `fetchPage` mockeado; box-sync.ts le pasa los adapters reales.
  *
  * El loop de `syncBox` pide páginas desde el cursor guardado, aplica el delta
  * con `applyTransactions` y persiste el estado DESPUÉS de cada página: si el
  * proceso muere a mitad de sync, el estado guardado es siempre un prefijo
  * consistente y la próxima sync continúa desde el último cursor (crash-safe).
  *
- * Autocuración (T068): si el cursor guardado no parsea —o el server rechaza
+ * Autocuración: si el cursor guardado no parsea —o el server rechaza
  * un cursor con el código estable `invalid_cursor`— se descarta el estado y
  * se hace UN full resync paginado desde el inicio. Si ese resync también
  * falla, el error propaga sin más reintentos.
@@ -21,7 +21,7 @@
  * No es reentrante: no llamar `syncBox` dos veces en paralelo para el mismo
  * boxId (los pedidos intercalados aplicarían el mismo delta dos veces).
  *
- * Contrato para T080 (adapters reales):
+ * Contrato para box-sync (adapters reales):
  * - `storage`: envolver localStorage serializando el `BalanceState` a JSON.
  * - `fetchPage`: llamar al endpoint con `sinceDate` + `sinceTransactionId`
  *   + `limit` (los params que emite este módulo); si el server responde 4xx
@@ -36,13 +36,13 @@ import {
 } from "@/lib/client/balance-cache";
 import { parseCursor } from "@/lib/cursor";
 
-/** Código estable con el que el server (T062) marca un cursor inválido. */
+/** Código estable con el que el server marca un cursor inválido. */
 export const INVALID_CURSOR_CODE = "invalid_cursor";
 
 /**
  * Error que el adapter de `fetchPage` lanza cuando el server rechaza el
  * cursor enviado. `syncBox` lo interpreta como señal de resync completo
- * (T068): el estado guardado apunta a un cursor que el server ya no puede
+ *: el estado guardado apunta a un cursor que el server ya no puede
  * resolver, así que la única salida segura es re-descargar desde el inicio.
  */
 export class InvalidCursorError extends Error {
@@ -88,7 +88,7 @@ export function isInvalidCursorError(error: unknown): boolean {
 /**
  * Parámetros de una página del delta. El orquestador envía la forma
  * descompuesta (`sinceDate` + `sinceTransactionId`, derivada de
- * `parseCursor`), que es la que entiende el endpoint de T062. El campo
+ * `parseCursor`), que es la que entiende el endpoint. El campo
  * `cursor` queda en el contrato para adapters que prefieran mandar el
  * cursor opaco tal cual; los campos ausentes simplemente no se envían.
  */
@@ -103,7 +103,7 @@ export type SyncPageParams = {
   limit?: number;
 };
 
-/** Una página del delta, mismo shape que responde el endpoint (T062). */
+/** Una página del delta, mismo shape que responde el endpoint. */
 export type SyncPage = {
   /** Transacciones del delta, en orden de tupla (createdAt, id). */
   transactions: SyncTransaction[];
@@ -125,7 +125,7 @@ export type SyncStorage = {
 
 /**
  * Adapter de red: devuelve UNA página del delta para `boxId`. El adapter
- * real (T080) llama al endpoint incremental y lanza `InvalidCursorError`
+ * real llama al endpoint incremental y lanza `InvalidCursorError`
  * cuando el server rechaza el cursor; cualquier otro fallo se propaga tal
  * cual (el orquestador no reintentan errores de red).
  */
@@ -174,7 +174,7 @@ export type BoxSync = {
  * es inalcanzable (`syncBox` valida el cursor antes de entrar al loop y
  * `applyTransactions` siempre produce cursores válidos), pero cubre el caso
  * de un storage mutado en medio de la sync — el catch de `syncBox` lo trata
- * como T068 y resincroniza desde cero.
+ * como el cursor corrupto y resincroniza desde cero.
  */
 function pageParams(state: BalanceState, limit?: number): SyncPageParams {
   const params: SyncPageParams = {};
@@ -243,7 +243,7 @@ export function createBoxSync(deps: BoxSyncDeps): BoxSync {
   }
 
   /**
-   * T068: descarta el estado guardado y re-sincroniza todo desde el inicio.
+   * descarta el estado guardado y re-sincroniza todo desde el inicio.
    * El estado vacío se persiste ANTES del primer pedido: aunque el resync
    * muera a mitad de camino, storage nunca queda con el estado corrupto, y
    * lo descargado hasta ahí es un prefijo reanudable desde el cursor.
@@ -264,7 +264,7 @@ export function createBoxSync(deps: BoxSyncDeps): BoxSync {
       // cursor guardado: se restaura lo que había, igual que ante un error
       // de red en la sync incremental, para no pisar una caché que puede
       // volver a servir. Un cursor rechazado de nuevo sí deja el estado
-      // vacío (T068: nunca queda el cursor corrupto). Si ya se persistió
+      // vacío (nunca queda el cursor corrupto). Si ya se persistió
       // alguna página, ese prefijo es válido y se conserva.
       const current = storage.get(boxId);
       if (
@@ -287,7 +287,7 @@ export function createBoxSync(deps: BoxSyncDeps): BoxSync {
     const limit = opts?.limit;
     const saved = storage.get(boxId);
 
-    // Estado ausente o cursor que no parsea → resync completo (T068). Sin
+    // Estado ausente o cursor que no parsea → resync completo. Sin
     // cursor no hay posición reanudable: aplicar un delta fresco sobre un
     // balance no verificado podría derivar; desde cero es siempre correcto.
     if (
@@ -301,7 +301,7 @@ export function createBoxSync(deps: BoxSyncDeps): BoxSync {
     try {
       return await run(boxId, saved, limit);
     } catch (error) {
-      // Cursor rechazado por el server → UN resync completo (T068). Otro
+      // Cursor rechazado por el server → UN resync completo. Otro
       // error (red, auth, …) propaga sin tocar el estado guardado. Si el
       // resync vuelve a fallar, ese error propaga sin nuevos reintentos.
       if (!isInvalidCursorError(error)) {

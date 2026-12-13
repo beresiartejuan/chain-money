@@ -1,5 +1,5 @@
 /**
- * Config de dominio de transacciones (T058): banderas de reglas de negocio
+ * Config de dominio de transacciones: banderas de reglas de negocio
  * que pueden cambiar por decisión de producto, separadas de la lógica para
  * que el flip sea un cambio de una línea documentado.
  */
@@ -7,7 +7,7 @@
 /**
  * ¿Se permiten balances negativos en una alcancía?
  *
- * `false` (default del producto, T058): un `withdraw` mayor al balance
+ * `false` (default del producto): un `withdraw` mayor al balance
  * actual se rechaza con `InsufficientFundsError` (code `insufficient_funds`).
  * La regla se enforcea dentro de la transacción de DB de `createTransaction`
  * (SELECT del balance + insert, `BEGIN IMMEDIATE`): SQLite serializa

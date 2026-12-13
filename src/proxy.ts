@@ -1,5 +1,5 @@
 /**
- * T040 — Proxy (ex middleware) de rutas privadas y de auth.
+ * Proxy (ex middleware) de rutas privadas y de auth.
  *
  * Next.js 16 renombró la convención `middleware.ts` a `proxy.ts` (ver
  * `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/proxy.md`):

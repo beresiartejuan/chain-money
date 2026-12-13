@@ -12,7 +12,7 @@ vi.mock("server-only", () => ({}));
 type Access = Pick<EffectiveAccess, "isOwner" | "permissions">;
 
 /**
- * T079 — matriz de permisos de la vista de alcancía, verificada sin
+ * matriz de permisos de la vista de alcancía, verificada sin
  * navegador: `boxViewState` es la única fuente de qué se muestra.
  */
 
@@ -80,7 +80,7 @@ const MATRIX: Row[] = [
   ],
 ];
 
-describe("boxViewState: matriz de permisos (T079)", () => {
+describe("boxViewState: matriz de permisos", () => {
   it.each(MATRIX)("%s", (_name, access, expected) => {
     expect(boxViewState(access)).toEqual(expected);
   });

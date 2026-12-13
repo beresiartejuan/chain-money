@@ -5,7 +5,7 @@ import { savingsBoxes, transactions, users } from "@/db/schema";
 import { createTestDb } from "./helpers";
 
 /**
- * T022 — Inmutabilidad de `transactions` como contrato testeado a nivel DB.
+ * Inmutabilidad de `transactions` como contrato testeado a nivel DB.
  *
  * Los triggers `transactions_no_update` / `transactions_no_delete`
  * (migración custom `drizzle/20260918234547_immutability_triggers`) lanzan
@@ -104,7 +104,7 @@ describe("immutability: triggers sobre transactions", () => {
   });
 
   it("documents that a non-matching UPDATE/DELETE skips the trigger in this libsql version", async () => {
-    // HALLAZGO (T022): un UPDATE/DELETE cuyo WHERE no matchea ninguna fila NO
+    // HALLAZGO: un UPDATE/DELETE cuyo WHERE no matchea ninguna fila NO
     // dispara el trigger BEFORE (SQLite/libsql salta el cuerpo del trigger
     // cuando no hay filas que tocar): la sentencia termina OK con
     // rowsAffected = 0 y el RAISE nunca se evalúa. La inmutabilidad por

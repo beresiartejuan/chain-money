@@ -53,7 +53,7 @@ function passwordWithPolicy(): z.ZodString {
 /**
  * Frase de recuperación: 12 palabras separadas por guiones o espacios, cada
  * una con caracteres ASCII minúsculas (`a-z`). Solo formato: la verificación
- * contra la wordlist BIP-39 es responsabilidad de T031.
+ * contra la wordlist BIP-39 se valida en el servicio de auth.
  */
 const phraseSchema = z
   .string({ error: "La frase de recuperación es obligatoria." })

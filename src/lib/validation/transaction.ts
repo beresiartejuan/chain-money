@@ -2,8 +2,8 @@ import { z } from "zod";
 import { parseAmountToMinorUnits } from "@/lib/money";
 
 /**
- * Validación compartida de inputs de transacción (T056): la usa el service
- * de `createTransaction` (T055) y la usará el form de la alcancía (T073).
+ * Validación compartida de inputs de transacción: la usa el service
+ * de `createTransaction` y la usará el form de la alcancía.
  * Los mensajes están en español y cada issue apunta al campo que lo originó.
  */
 

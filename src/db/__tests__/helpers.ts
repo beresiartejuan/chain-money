@@ -7,7 +7,7 @@ import { migrate } from "drizzle-orm/libsql/migrator";
 import { afterAll } from "vitest";
 
 /**
- * DB de test para T021/T022: crea un archivo SQLite temporal único, aplica
+ * DB de test para crea un archivo SQLite temporal único, aplica
  * las migraciones de `drizzle/` con el migrator de Drizzle (incluye el SQL
  * custom de triggers) y expone cliente libSQL + Drizzle. El directorio se
  * borra en `afterAll` (llamar dentro de `describe`, en el nivel superior).

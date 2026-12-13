@@ -25,7 +25,7 @@ import {
  * ## Contrato (DESC por la tupla `(createdAt, id)`)
  *
  * - Sin `before` → arranca en lo más reciente de la box.
- * - `before`: cursor tupla `(createdAtMs, id)` (T009) EXCLUSIVO — la
+ * - `before`: cursor tupla `(createdAtMs, id)` EXCLUSIVO — la
  *   página siguiente trae solo lo estrictamente anterior en el orden
  *   `(createdAt, id)`: `createdAt < t OR (createdAt = t AND id < i)`. Así
  *   el walk no pierde ni duplica transacciones con el mismo `createdAt`.
@@ -65,7 +65,7 @@ export type TransactionHistoryPage = {
   /** Página de transacciones, DESC por la tupla `(createdAt, id)`. */
   transactions: SyncTransaction[];
   /**
-   * Cursor opaco (T009) de la tx más vieja de la página para pedir la
+   * Cursor opaco de la tx más vieja de la página para pedir la
    * anterior; `null` cuando esta página era la última (`hasMore: false`).
    */
   nextCursor: string | null;

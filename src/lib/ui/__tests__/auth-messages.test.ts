@@ -13,7 +13,7 @@ import {
 } from "@/lib/ui/auth-messages";
 
 /**
- * Tests de los helpers puros de la UI de auth (T037/T038/T039): mapeo
+ * Tests de los helpers puros de la UI de auth: mapeo
  * código → mensaje, formateo de esperas de rate limit, mapeo de errores de
  * campo y validación del destino de `next`. Sin React ni Next.
  */

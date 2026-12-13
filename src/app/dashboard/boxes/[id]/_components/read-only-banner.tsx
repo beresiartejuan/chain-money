@@ -1,5 +1,5 @@
 /**
- * T079 — Aviso de solo lectura: reemplaza al formulario "Nuevo movimiento"
+ * Aviso de solo lectura: reemplaza al formulario "Nuevo movimiento"
  * cuando el usuario no tiene `create:transactions`, para que no parezca que
  * falta algo o que la vista está rota.
  */

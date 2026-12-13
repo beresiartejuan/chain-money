@@ -120,8 +120,8 @@ export class RateLimitError extends AppError {
 }
 
 /**
- * La cuenta no tiene frase de recuperación guardada (registros previos a
- * T033). Solo aplica a endpoints autenticados: nunca se expone en el flujo
+ * La cuenta no tiene frase de recuperación guardada (registros anteriores a
+ * la frase de recuperación). Solo aplica a endpoints autenticados: nunca se expone en el flujo
  * público de recovery, que responde `invalid_credentials` genérico.
  */
 export class NoRecoveryPhraseError extends AppError {
@@ -208,7 +208,7 @@ export class OwnBoxRedeemError extends AppError {
 }
 
 /**
- * Un withdraw excede el balance actual de la alcancía (regla de T058,
+ * Un withdraw excede el balance actual de la alcancía (regla de saldo,
  * `ALLOW_NEGATIVE_BALANCE = false`). Se lanza DENTRO de la transacción de DB,
  * así que el rollback deja el historial exactamente como estaba: el withdraw
  * rechazado nunca llega a insertarse, incluso con requests simultáneos

@@ -18,7 +18,7 @@ import { ALL_PERMISSIONS } from "@/server/permissions/access";
 import { createToken } from "@/server/tokens/service";
 
 /**
- * T049 — `createToken` contra DB real (SQLite temporal con las migraciones
+ * `createToken` contra DB real (SQLite temporal con las migraciones
  * de `drizzle/`). El service es puro respecto al request: recibe la db y el
  * userId, así que se testa directo; la capa de sesión vive en
  * `actions.ts`/`session.ts` y no se cubre acá.
@@ -71,7 +71,7 @@ async function insertBox(
   return box;
 }
 
-describe("createToken (T049)", () => {
+describe("createToken", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

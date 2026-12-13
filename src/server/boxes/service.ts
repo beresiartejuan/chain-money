@@ -112,7 +112,7 @@ function validateBoxInput(input: unknown): CreateBoxInput {
 }
 
 /**
- * Transacción atómica del límite (T042): cuenta las alcancías del dueño y,
+ * Transacción atómica del límite: cuenta las alcancías del dueño y,
  * si hay cupo, inserta. Count + insert en la misma transacción es
  * suficiente en SQLite: el `BEGIN IMMEDIATE` toma el lock de escritura
  * antes del count y lo retiene hasta el commit, y los writes están
@@ -246,7 +246,7 @@ async function balancesByBoxId(
 }
 
 /**
- * Lista las alcancías visibles para `userId` (T043):
+ * Lista las alcancías visibles para `userId`:
  * - `own`: las que le pertenecen (`ownerId = userId`), más nuevas primero.
  * - `shared`: las compartidas con él via `box_access` (JOIN), más nuevas
  *   primero según el `createdAt` del access (cuándo le otorgaron acceso), con
@@ -310,8 +310,8 @@ export async function listBoxes(
 }
 
 /**
- * Resuelve el acceso efectivo de `userId` a la alcancía `boxId` (T044),
- * delegando el gate en el módulo central (T048):
+ * Resuelve el acceso efectivo de `userId` a la alcancía `boxId`,
+ * delegando el gate en el módulo central:
  * - owner → permisos totales (`OWNER_PERMISSIONS`).
  * - guest con `box_access` → permisos de ese access, parseados.
  * - box inexistente o sin relación → `NotFoundError`: la existencia de la
@@ -335,7 +335,7 @@ export async function getBox(
 }
 
 /**
- * Renombra la alcancía `boxId` (T045). Única mutación permitida sobre la
+ * Renombra la alcancía `boxId`. Única mutación permitida sobre la
  * box, y solo el owner puede hacerla: un guest con cualquier `box_access`
  * (aunque tenga todos los permisos) NO puede renombrar → `PermissionError`
  * explícito (es un guest conocido; la negativa le dice que la box existe y
@@ -343,7 +343,7 @@ export async function getBox(
  * inexistente ven `NotFoundError` (no se filtra la existencia a extraños,
  * igual que en `getBox`).
  *
- * T048: la decisión de ownership sale de `requireBoxOwner`
+ * la decisión de ownership sale de `requireBoxOwner`
  * (`@/server/permissions/assert`), no de queries propias de este service.
  */
 export async function renameBox(

@@ -5,8 +5,8 @@ import { Modal } from "@/app/dashboard/_components/modal";
 import { PrimaryButton, SmallButton } from "@/app/dashboard/_components/ui";
 
 /**
- * T077 — Reveal del token crudo, UNA sola vez (tras crear un token en
- * T076).
+ * Reveal del token crudo, UNA sola vez (tras crear un token en
+ * compartir).
  *
  * - El token crudo llega por prop desde el estado local del panel y SOLO
  *   vive ahí: al cerrar el panel lo descarta. Nunca toca localStorage ni

@@ -10,7 +10,7 @@ import {
 } from "@/server/permissions/access";
 
 /**
- * T046 — tests puros del módulo de permisos (sin DB): catálogo, unión de
+ * tests puros del módulo de permisos (sin DB): catálogo, unión de
  * sets y parseo/serialización tolerante del JSON de `permissions`.
  */
 
@@ -19,7 +19,7 @@ import {
 // server). Vitest hoistea `vi.mock` al tope del archivo.
 vi.mock("server-only", () => ({}));
 
-describe("ALL_PERMISSIONS / OWNER_PERMISSIONS (T046)", () => {
+describe("ALL_PERMISSIONS / OWNER_PERMISSIONS", () => {
   it("expone el catálogo canónico de 3 permisos", () => {
     expect(ALL_PERMISSIONS).toEqual([
       "view:transactions",
@@ -42,7 +42,7 @@ describe("ALL_PERMISSIONS / OWNER_PERMISSIONS (T046)", () => {
   });
 });
 
-describe("combinePermissions (T046)", () => {
+describe("combinePermissions", () => {
   it("une dos sets deduplicando", () => {
     expect(
       combinePermissions([
@@ -80,7 +80,7 @@ describe("combinePermissions (T046)", () => {
   });
 });
 
-describe("parsePermissionsJson (T046)", () => {
+describe("parsePermissionsJson", () => {
   it("parsea un JSON válido del catálogo", () => {
     expect(parsePermissionsJson('["view:transactions","reset:box"]')).toEqual([
       "view:transactions",
@@ -119,7 +119,7 @@ describe("parsePermissionsJson (T046)", () => {
   });
 });
 
-describe("serializePermissionsJson (T046)", () => {
+describe("serializePermissionsJson", () => {
   it("serializa a JSON string[] canónico", () => {
     expect(serializePermissionsJson(["reset:box", "view:transactions"])).toBe(
       '["reset:box","view:transactions"]',

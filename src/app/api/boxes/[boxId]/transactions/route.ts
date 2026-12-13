@@ -15,7 +15,7 @@ import {
 } from "@/server/transactions/sync";
 
 /**
- * Route Handler de sync incremental (T062/T063/T064). Capa delgada:
+ * Route Handler de sync incremental. Capa delgada:
  * resuelve la sesión, parsea los query params a la entrada del service
  * (`getTransactionsWithAccess`) y mapea los errores de dominio a status
  * HTTP. Toda la lógica (gate de permisos, cursor, paginación) vive en
@@ -30,9 +30,9 @@ import {
  * - `sinceTransactionId`: id de la tx ancla EN esta alcancía; se usa su
  *   `(createdAt, id)` como punto de partida. Si no existe ahí → 404.
  * - `limit`: 1..100, default 50.
- * - `cursor`: tupla opaca `(createdAt, id)` (T009, base64url) que esta API
+ * - `cursor`: tupla opaca `(createdAt, id)` (base64url) que esta API
  *   devolvió antes en `nextCursor`. Para reanudar una página: desempata
- *   por id las txs con el mismo `createdAt` (sin gaps ni duplicados, T063).
+ *   por id las txs con el mismo `createdAt` (sin gaps ni duplicados).
  *
  * Si llega más de uno: `sinceTransactionId` > `cursor` > `sinceDate`
  * (ancla por id > reanudación exacta por cursor > fecha-sola); se ignora
@@ -50,7 +50,7 @@ import {
  * ## Errores (códigos estables de `AppError` en el body)
  *
  * 401 sin sesión · 400 params inválidos (`validation`, incluye cursor
- * corrupto: el cliente hace full resync, cf. T068) · 404 extraño/box o tx
+ * corrupto: el cliente hace full resync) · 404 extraño/box o tx
  * ancla inexistente (`not_found`) · 403 sin `view:transactions`
  * (`forbidden`) · 500 errores inesperados (sin cuerpo de error de dominio).
  */
@@ -128,7 +128,7 @@ class SyncQuery {
   readonly sinceDateRaw: string | null;
   /** `sinceTransactionId` crudo. */
   readonly sinceTransactionIdRaw: string | null;
-  /** `cursor` crudo (base64url de T009). */
+  /** `cursor` crudo (base64url). */
   readonly cursorRaw: string | null;
   /** `limit` crudo. */
   readonly limitRaw: string | null;
@@ -176,14 +176,14 @@ class SyncQuery {
     return parsed;
   }
 
-  /** Cursor parseado (T009); `undefined` si no vino; corrupto → marca 400. */
+  /** Cursor parseado; `undefined` si no vino; corrupto → marca 400. */
   get cursor(): ReturnType<typeof parseCursor> | undefined {
     if (this.cursorRaw === null) {
       return undefined;
     }
     const parsed = parseCursor(this.cursorRaw);
     if (parsed === null) {
-      // Cursor inválido → 400: el cliente resincroniza completo (T068).
+      // Cursor inválido → 400: el cliente resincroniza completo.
       this.reject("cursor", "El cursor es inválido.");
       return undefined;
     }

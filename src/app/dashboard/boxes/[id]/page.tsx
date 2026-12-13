@@ -25,17 +25,17 @@ import type { HistoryTransaction } from "./_lib/history";
 import { boxViewState } from "./_lib/permissions-ui";
 
 /**
- * T072 — Vista detalle de una alcancía (`/dashboard/boxes/[id]`): header
- * con nombre + hero del balance (con el reset del T075 como acción del
- * pie) + form (T073), historial (T074) y panel "Compartir" de tokens
- * (T076/T077, solo owner).
+ * Vista detalle de una alcancía (`/dashboard/boxes/[id]`): header
+ * con nombre + hero del balance (con el reset como acción del
+ * pie) + form, historial y panel "Compartir" de tokens
+ * (solo owner).
  *
  * Server Component: resuelve sesión y llama `getBox` (service directo, sin
  * la action: no estamos en la capa de clientes). `NotFoundError` →
  * `notFound()` (404 real: owner/guest ven la vista; extraño sin relación y
  * box inexistente comparten el 404, no se filtra la existencia).
  *
- * T079: los permisos efectivos gatean la UI con `boxViewState`
+ * los permisos efectivos gatean la UI con `boxViewState`
  * (`_lib/permissions-ui.ts`, puro y con la matriz testeada): el form solo con
  * `create:transactions` (si no, banner de solo lectura), el reset con
  * `reset:box`, el panel de tokens solo para el owner.
@@ -97,11 +97,11 @@ export default async function BoxDetailPage({
   }
   const { box, isOwner, permissions, balanceMinor } = access;
 
-  // T079: qué se muestra según los permisos efectivos (función pura testeada).
+  // qué se muestra según los permisos efectivos (función pura testeada).
   const view = boxViewState({ isOwner, permissions });
   const canViewHistory = view.showHistory;
 
-  // Primera página del historial, server-side (T074), la más nueva primero;
+  // Primera página del historial, server-side, la más nueva primero;
   // las anteriores las pide el cliente con `loadTransactionHistoryAction`
   // ("Cargar anteriores"). Owner y guests con view pasan; un guest sin
   // `view:transactions` ve la sección con el aviso.
@@ -121,7 +121,7 @@ export default async function BoxDetailPage({
     );
   }
 
-  // Tokens compartidos para el panel "Compartir" (T076): solo el owner los
+  // Tokens compartidos para el panel "Compartir": solo el owner los
   // ve, así que la lista se resuelve server-side solo en ese caso, con el
   // service directo (mismo patrón que `getBox`, sin re-resolver sesión).
   // El shape `TokenSummary` del service ya es serializable y coincide con

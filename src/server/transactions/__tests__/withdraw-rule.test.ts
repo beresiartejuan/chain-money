@@ -9,7 +9,7 @@ import { createTransaction } from "@/server/transactions/service";
 import { insertRawTransaction, insertUser, sumBalance } from "./helpers";
 
 /**
- * T058 — regla `insufficient_funds` en withdrawals: un withdraw no puede
+ * regla `insufficient_funds` en withdrawals: un withdraw no puede
  * exceder el balance actual de la alcancía (decisión default del producto,
  * `ALLOW_NEGATIVE_BALANCE = false`). El chequeo corre DENTRO de la
  * transacción de DB (`BEGIN IMMEDIATE`: select del balance + insert bajo el
@@ -25,7 +25,7 @@ vi.mock("server-only", () => ({}));
 /** Separación entre arranques de los concurrentes (ms), ver stagger. */
 const STAGGER_MS = 60;
 
-describe("createTransaction — regla de balance en withdraw (T058)", () => {
+describe("createTransaction — regla de balance en withdraw", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {
@@ -33,7 +33,7 @@ describe("createTransaction — regla de balance en withdraw (T058)", () => {
   });
 
   it("config: ALLOW_NEGATIVE_BALANCE es false (default del producto)", () => {
-    // La regla activa es parte del contrato de T058; si el producto la
+    // La regla activa es parte del contrato; si el producto la
     // cambia, este test falla y obliga a revisar la decisión documentada.
     expect(ALLOW_NEGATIVE_BALANCE).toBe(false);
   });

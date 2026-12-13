@@ -26,7 +26,7 @@ import {
 } from "@/server/tokens/service";
 
 /**
- * T050 — `redeemToken` contra DB real (SQLite temporal con las migraciones
+ * `redeemToken` contra DB real (SQLite temporal con las migraciones
  * de `drizzle/`). El service es puro respecto al request; el rate limit usa
  * `checkRateLimit` (ventana fija sobre `Date.now()`), así que cada test
  * resetea la key en `afterEach` para no arrastrar cupo entre tests.
@@ -123,7 +123,7 @@ function makeRawToken(seed: string): string {
   return createHash("sha256").update(seed, "utf8").digest("base64url");
 }
 
-describe("redeemToken (T050)", () => {
+describe("redeemToken", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

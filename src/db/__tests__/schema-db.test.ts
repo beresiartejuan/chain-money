@@ -12,9 +12,9 @@ import {
 import { createTestDb } from "./helpers";
 
 /**
- * T021 — Contrato del esquema contra una DB SQLite real (archivo temporal).
+ * Contrato del esquema contra una DB SQLite real (archivo temporal).
  * Aplica las migraciones de `drizzle/` (incluida la migración custom de
- * triggers de T019) y verifica: creación de todas las tablas vía ORM,
+ * triggers) y verifica: creación de todas las tablas vía ORM,
  * uniques (email, tokenHash, box_access box/user) y la FK restrictiva de
  * transactions hacia savings_boxes. Cada test usa su propia DB temporal.
  */
@@ -65,7 +65,7 @@ describe("schema-db: migraciones en DB real", () => {
     }
   });
 
-  it("keeps the immutability triggers registered (T019 ordering)", async () => {
+  it("keeps the immutability triggers registered", async () => {
     const triggers = await client.execute(
       "SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name",
     );

@@ -12,7 +12,7 @@ import { createTransaction, resetBox } from "@/server/transactions/service";
 import { createMemoryStorage, createWiredSync } from "./helpers/sync-helpers";
 
 /**
- * T091 — flujo de la sync incremental de punta a punta: el cliente REAL
+ * flujo de la sync incremental de punta a punta: el cliente REAL
  * (`createBoxSync` + `createFetchPage`) contra el Route Handler REAL y una
  * DB real, sin navegador. Mocks: `server-only`, y sesión/`@/db` como en
  * `incremental-endpoint.test.ts`; el usuario activo se cambia con
@@ -47,7 +47,7 @@ import { GET } from "@/app/api/boxes/[boxId]/transactions/route";
 
 const T0 = 1_700_000_000_000;
 
-describe("flujo: sync incremental cliente real + servidor real (T091)", () => {
+describe("flujo: sync incremental cliente real + servidor real", () => {
   const { db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

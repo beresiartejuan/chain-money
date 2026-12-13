@@ -3,7 +3,7 @@ import { SessionExpired } from "@/app/_components/session-expired";
 import { getCurrentUser } from "@/server/auth/session";
 import { RedeemForm } from "./redeem-form";
 
-/** T078 — /redeem: canje de tokens de acceso (ruta privada). */
+/** /redeem: canje de tokens de acceso (ruta privada). */
 export const metadata: Metadata = {
   title: "Canjear token",
 };

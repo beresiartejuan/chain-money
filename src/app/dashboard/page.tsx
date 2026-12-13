@@ -13,7 +13,7 @@ import { formatMinorUnitsDisplay } from "./_lib/currency-ui";
 export const metadata: Metadata = { title: "Tus alcancías" };
 
 /**
- * T069 — Home del producto: todas las alcancías del usuario.
+ * Home del producto: todas las alcancías del usuario.
  *
  * Server Component: resuelve la sesión con `getCurrentUser` (el proxy ya
  * redirige sin cookie; acá solo se cubre la sesión expirada entre el proxy
@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Tus alcancías" };
  * directamente, sin pasar por la action (que es la capa para clientes).
  * Agrupa propias vs compartidas, calcula el balance formateado por moneda
  * (con miles agrupados, para mostrar) y delega el renderizado interactivo
- * a la sección cliente (T070: CTA crear, T071: renombrar en cada card
+ * a la sección cliente (CTA crear, renombrar en cada card
  * propia).
  */
 

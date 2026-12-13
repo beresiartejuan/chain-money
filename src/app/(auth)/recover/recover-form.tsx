@@ -25,7 +25,7 @@ import {
 } from "@/server/auth/recovery-actions";
 
 /**
- * T039 — Formulario de recuperación de cuenta (sin email).
+ * Formulario de recuperación de cuenta (sin email).
  *
  * - email + frase (textarea con hint de formato) + nuevo password, validados
  *   client con `recoverSchema`.

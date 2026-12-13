@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { CurrencyChip, Kicker } from "@/app/dashboard/_components/ui";
 
 /**
- * Hero del balance en la vista detalle (T072): el número grande en mono,
+ * Hero del balance en la vista detalle: el número grande en mono,
  * con la moneda como chip y un glow tenue del acento, igual que las cards
  * "de vitrina" de la landing. Server-safe (sin estado): el balance llega ya
  * formateado para mostrar (`formatMinorUnitsDisplay`, con signo y miles
@@ -17,7 +17,7 @@ export function BalanceHero({
   currency,
   children,
 }: {
-  /** Balance ya formateado, o un nodo que lo renderiza (`LiveBalance`, T080). */
+  /** Balance ya formateado, o un nodo que lo renderiza (`LiveBalance`). */
   balance: ReactNode;
   currency: string;
   /** Acciones del pie (ej. `ResetBox`); opcional. */

@@ -21,7 +21,7 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { TokenRevealModal } from "./token-reveal-modal";
 
 /**
- * T076 — Panel "Compartir" del owner en la vista detalle: crear tokens de
+ * Panel "Compartir" del owner en la vista detalle: crear tokens de
  * un solo uso y administrar los existentes (expirar/borrar). Solo se
  * renderiza con `isOwner` (lo decide la page); un guest no ve nada.
  *
@@ -29,7 +29,7 @@ import { TokenRevealModal } from "./token-reveal-modal";
  *   va checked + disabled (siempre incluido, es el mínimo). El catálogo
  *   está declarado acá (espejo del de `@/server/permissions/access`, que
  *   es `server-only` y no puede importarse desde un módulo cliente).
- * - **Reveal (T077)**: al crear, el token crudo pasa al estado local
+ * - **Reveal**: al crear, el token crudo pasa al estado local
  *   `revealToken` y se muestra UNA vez en el modal; al cerrarlo se descarta
  *   y `router.refresh()` trae la lista nueva (el token aparece por su
  *   prefix, status activo).

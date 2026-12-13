@@ -1,10 +1,10 @@
 import type { MouseEventHandler, ReactNode } from "react";
 
 /**
- * Componentes de UI reutilizables del dashboard (T069). Server-safe (sin
+ * Componentes de UI reutilizables del dashboard. Server-safe (sin
  * estado ni handlers propios): el caller decide qué acciones renderiza
- * dentro de la card (T071: el botón de renombrar solo para owner). Usa los
- * tokens de marca de `globals.css` (tema verde-negro de la landing, T103b).
+ * dentro de la card (el botón de renombrar solo para owner). Usa los
+ * tokens de marca de `globals.css` (tema verde-negro de la landing).
  */
 
 /**

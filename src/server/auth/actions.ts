@@ -51,8 +51,8 @@ export type AuthActionSuccess = {
 
 /**
  * Éxito de register: el usuario con sesión activa y la frase de recuperación
- * **cruda**, que la UI muestra una sola vez post-registro (T033). Luego no se
- * vuelve a obtener sin auth (T034). Nunca loguear.
+ * **cruda**, que la UI muestra una sola vez post-registro. Luego no se
+ * vuelve a obtener sin auth. Nunca loguear.
  */
 export type RegisterActionSuccess = {
   ok: true;
@@ -142,7 +142,7 @@ export async function register(
  * Inicia sesión con email + password. Email inexistente y password incorrecto
  * devuelven el mismo error `invalid_credentials` (no se revela cuál falló;
  * el service además empareja el timing con un hash dummy). El exceso de
- * intentos (5/min por email, T085) devuelve `rate_limited` con
+ * intentos (5/min por email) devuelve `rate_limited` con
  * `retryAfterMs` para que la UI muestre la espera.
  */
 export async function login(input: LoginInput): Promise<AuthActionResult> {

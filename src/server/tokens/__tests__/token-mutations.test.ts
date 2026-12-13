@@ -18,13 +18,13 @@ import {
 import { expireToken, revokeToken } from "@/server/tokens/service";
 
 /**
- * T052 — `revokeToken` + `expireToken` contra DB real (SQLite temporal con
+ * `revokeToken` + `expireToken` contra DB real (SQLite temporal con
  * las migraciones de `drizzle/`). Reglas:
  * - Ambas son **solo owner** (extraño → 404, guest → 403).
  * - Token redeemed NO se puede revocar: `box_access.tokenId` es FK NOT NULL
  *   sin `ON DELETE` (la FK enforcement está activa, `PRAGMA foreign_keys`
  *   = 1), así que borrar la fila dejaría el acceso ya otorgado huérfano y
- *   violaría la FK. La decisión de producto (T092) es que el acceso
+ *   violaría la FK. La decisión de producto es que el acceso
  *   canjeado persiste → ese caso devuelve `TokenAlreadyRedeemedError`.
  * - Token redeemed tampoco se puede expirar (mismo error).
  * - Expire es idempotente sobre tokens ya expirados.
@@ -113,7 +113,7 @@ async function insertTokenRow(
   return row;
 }
 
-describe("token mutations (T052)", () => {
+describe("token mutations", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

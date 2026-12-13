@@ -22,7 +22,7 @@ import {
 } from "@/server/transactions/service";
 
 /**
- * T089 — flujo del corazón del producto contra DB real (migraciones +
+ * flujo del corazón del producto contra DB real (migraciones +
  * triggers): deposit/withdraw con atribución, reglas de saldo, reset,
  * inmutabilidad e historial. Todos los movimientos pasan por los services
  * reales; los tests encadenan estado en una sola alcancía (USD, exp. 2).
@@ -34,7 +34,7 @@ vi.mock("server-only", () => ({}));
 /** Tope en unidades mayores (USD, 2 decimales): 90071992547409.91. */
 const MAX_AMOUNT = "90071992547409.91";
 
-describe("flujo de transacciones inmutables + reset (T089)", () => {
+describe("flujo de transacciones inmutables + reset", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

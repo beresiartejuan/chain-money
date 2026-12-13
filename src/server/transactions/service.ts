@@ -24,15 +24,15 @@ import { balanceSql } from "@/server/transactions/balance";
 import { ALLOW_NEGATIVE_BALANCE } from "@/server/transactions/config";
 
 /**
- * Lógica de negocio de transacciones (T055), pura respecto al request:
+ * Lógica de negocio de transacciones, pura respecto al request:
  * recibe la db y el `userId` por parámetro y no toca cookies
  * (`next/headers`), igual que el resto de los services. Así es testeable
  * con una DB real y reutilizable desde actions, Route Handlers o jobs.
  * `actions.ts` es la capa delgada que resuelve la sesión.
  *
- * T057: la atribución (`createdBy`, `createdAt`) es forzada server-side,
- * ningún campo del input puede tocarla. T058: los `withdraw` validan el
- * balance dentro de una transacción de DB. T059: `resetBox` resetea el
+ * la atribución (`createdBy`, `createdAt`) es forzada server-side,
+ * ningún campo del input puede tocarla. los `withdraw` validan el
+ * balance dentro de una transacción de DB. `resetBox` resetea el
  * balance a 0 con una transacción `reset`.
  */
 
@@ -53,13 +53,13 @@ export type CreateTransactionInput = {
 
 /**
  * Nota autogenerada de la transacción `reset` que inserta `resetBox`
- * (T059). El usuario no elige la nota de un reset.
+ *. El usuario no elige la nota de un reset.
  */
 export const RESET_NOTE = "Reset de alcancía";
 
 /**
- * Resultado de `resetBox` (T059): `reset` es `false` cuando el balance ya
- * era 0 y no se insertó nada (no-op idempotente, base de T060); en ese caso
+ * Resultado de `resetBox`: `reset` es `false` cuando el balance ya
+ * era 0 y no se insertó nada (no-op idempotente); en ese caso
  * el historial queda intacto.
  */
 export type ResetBoxResult = {
@@ -79,7 +79,7 @@ type Executor = Pick<Db, "select" | "insert">;
 
 /**
  * Balance actual de la alcancía `boxId` sumando todo su historial (fórmula
- * única en `balanceSql`, T058/T059). Se pasa el executor como parámetro
+ * única en `balanceSql`). Se pasa el executor como parámetro
  * para poder correr DENTRO de la transacción (`tx`) cuando el caller lo
  * necesita bajo lock.
  */
@@ -98,7 +98,7 @@ async function boxBalance(executor: Executor, boxId: string): Promise<number> {
  * `createdBy` con el userId autenticado y `createdAt` lo resuelve el
  * `$defaultFn` del schema). Ningún campo del input llega a este punto: el
  * schema de validación strippea llaves desconocidas y acá se reconstruye
- * el objeto campo por campo (T057).
+ * el objeto campo por campo.
  */
 async function insertTransactionRow(
   executor: Executor,
@@ -116,7 +116,7 @@ async function insertTransactionRow(
 }
 
 /**
- * Withdraw con la regla de balance (T058), dentro de transacción `BEGIN
+ * Withdraw con la regla de balance, dentro de transacción `BEGIN
  * IMMEDIATE` (modo default del driver libsql): SELECT del balance y, si
  * alcanza, INSERT en la MISMA transacción. El `BEGIN IMMEDIATE` toma el
  * lock de escritura antes del SELECT y lo retiene hasta el commit, y las
@@ -177,12 +177,12 @@ async function insertDepositWithinBalanceLimit(
  * 3. Validación con el schema compartido para el exponente de la moneda de
  *    la box (`currencyExponent(box.currency)`) → `ValidationError` con
  *    `fieldErrors` por campo.
- * 4. Atribución forzada (T057): `createdBy` es siempre `userId`
+ * 4. Atribución forzada: `createdBy` es siempre `userId`
  *    autenticado y `createdAt` sale del `$defaultFn` del schema (server
  *    time). El schema strippea `createdBy`/`createdAt` extra del input y,
  *    como defensa en profundidad, el objeto a insertar se reconstruye acá
  *    campo por campo.
- * 5. Regla de balance (T058): con `ALLOW_NEGATIVE_BALANCE = false`, un
+ * 5. Regla de balance: con `ALLOW_NEGATIVE_BALANCE = false`, un
  *    `withdraw` corre DENTRO de una transacción `BEGIN IMMEDIATE` que
  *    primero calcula el balance (misma fórmula de `boxBalance`) y lanza
  *    `InsufficientFundsError` si `balance - amount < 0`, antes de insertar.
@@ -248,11 +248,11 @@ export async function createTransaction(
 }
 
 /**
- * Reset dentro de transacción (T059): calcula el balance bajo el lock del
+ * Reset dentro de transacción: calcula el balance bajo el lock del
  * `BEGIN IMMEDIATE` y, si ≠ 0, inserta UNA transacción `reset` con
  * `amountMinor = -balance` que lleva el balance a 0 (si el balance era
- * negativo, `amountMinor` sale positivo: el reset es robusto, ver T061).
- * Si el balance ya es 0 no inserta nada (no-op idempotente, base de T060).
+ * negativo, `amountMinor` sale positivo: el reset es robusto).
+ * Si el balance ya es 0 no inserta nada (no-op idempotente).
  */
 async function resetBoxWithinTransaction(
   db: Db,
@@ -278,7 +278,7 @@ async function resetBoxWithinTransaction(
 }
 
 /**
- * Resetea el balance de la alcancía `boxId` a 0 (T059):
+ * Resetea el balance de la alcancía `boxId` a 0:
  *
  * 1. Gate de acceso (`requireBoxAccess`): extraño sin relación o box
  *    inexistente → `NotFoundError`; un guest sin permisos cuenta como extraño.

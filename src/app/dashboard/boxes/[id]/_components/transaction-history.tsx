@@ -23,7 +23,7 @@ import {
 } from "../_lib/history-dates";
 
 /**
- * T074 — Historial de transacciones con metadata completa (autor, fecha),
+ * Historial de transacciones con metadata completa (autor, fecha),
  * de la más nueva a la más vieja y agrupado por día.
  *
  * La primera página (lo más reciente) la resuelve la page server; las

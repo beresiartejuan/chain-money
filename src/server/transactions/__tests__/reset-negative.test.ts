@@ -11,8 +11,8 @@ import {
 import { insertRawTransaction, insertUser, sumBalance } from "./helpers";
 
 /**
- * T061 — robustez del reset ante balance negativo. Con
- * `ALLOW_NEGATIVE_BALANCE = false` la regla de `createTransaction` (T058)
+ * robustez del reset ante balance negativo. Con
+ * `ALLOW_NEGATIVE_BALANCE = false` la regla de `createTransaction`
  * impide que un withdraw deje el balance bajo cero, pero `resetBox` debe ser
  * robusto ante datos legacy: se siembra el balance negativo INSERTANDO
  * DIRECTO en la tabla (bypassing el service), y el reset tiene que
@@ -25,7 +25,7 @@ import { insertRawTransaction, insertUser, sumBalance } from "./helpers";
 // `reset.test.ts`). Vitest hoistea `vi.mock` al tope del archivo.
 vi.mock("server-only", () => ({}));
 
-describe("resetBox con balance negativo (T061)", () => {
+describe("resetBox con balance negativo", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

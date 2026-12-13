@@ -7,7 +7,7 @@ import { createBox, MAX_BOXES_PER_USER } from "@/server/boxes/service";
 import { LimitReachedError, ValidationError } from "@/server/errors";
 
 /**
- * T041/T042 — creación de alcancías contra DB real (SQLite temporal con las
+ * creación de alcancías contra DB real (SQLite temporal con las
  * migraciones de `drizzle/`). El service es puro respecto al request: recibe
  * la db y el userId, así que se testa directo; la capa de sesión vive en
  * `actions.ts`/`session.ts` y no se cubre acá.
@@ -56,7 +56,7 @@ async function countBoxes(
   return rows.length;
 }
 
-describe("createBox (T041/T042)", () => {
+describe("createBox", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

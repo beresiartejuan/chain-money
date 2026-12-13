@@ -1,5 +1,5 @@
 /**
- * Fechas del historial (T074), puras y deterministas: sin `Intl` ni
+ * Fechas del historial, puras y deterministas: sin `Intl` ni
  * `toLocaleString` (dependen del ICU del runtime) y con los nombres de mes
  * armados a mano, así el server y la hidratación producen el mismo texto.
  *

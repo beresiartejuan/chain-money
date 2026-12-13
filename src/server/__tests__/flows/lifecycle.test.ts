@@ -12,7 +12,7 @@ import {
 import { InvalidCredentialsError } from "@/server/errors";
 
 /**
- * T087 — flujo de la vida de una cuenta contra DB real (Vitest, entorno node):
+ * flujo de la vida de una cuenta contra DB real (Vitest, entorno node):
  * register → sesión → logout → login → reveal de la frase → recovery →
  * sesiones viejas muertas → login viejo falla → login nuevo ok.
  * Usa solo las funciones reales de servicio, sin inserts crudos.
@@ -23,7 +23,7 @@ vi.mock("server-only", () => ({}));
 const OLD_PASSWORD = "password-viejo-seguro";
 const NEW_PASSWORD = "password-nuevo-seguro";
 
-describe("flujo lifecycle de una cuenta (T087)", () => {
+describe("flujo lifecycle de una cuenta", () => {
   const { db, migrateOnce } = createTestDb();
   const key = encodeEncryptionKeyForTests();
 

@@ -7,7 +7,7 @@ import { SmallButton } from "@/app/dashboard/_components/ui";
 
 /**
  * Diálogo de confirmación genérico para acciones destructivas sobre una
- * fila (T076: expirar/borrar token): envuelve el Modal compartido con una
+ * fila (expirar/borrar token): envuelve el Modal compartido con una
  * descripción, el banner de error de la action (con el diálogo abierto se
  * puede reintentar) y el par cancelar/confirmar (rojo, como el reset de
  * alcancía). Textos y handlers los pasa el caller; acá no hay lógica.

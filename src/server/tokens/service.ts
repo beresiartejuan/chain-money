@@ -34,7 +34,7 @@ import { checkRateLimit } from "@/server/rate-limit";
 import { RATE_LIMITS, rateLimitKey } from "@/server/rate-limits";
 
 /**
- * T049/T050 — lógica de negocio de tokens de acceso compartido, pura
+ * lógica de negocio de tokens de acceso compartido, pura
  * respecto al request: cada función recibe la db por parámetro y no toca
  * cookies (`next/headers`) ni nada del runtime de Next, igual que el resto
  * de los services. Así es testeable con una DB real y reutilizable desde
@@ -63,8 +63,8 @@ export type RedeemTokenResult = {
 };
 
 /**
- * Rate limit del canje (T030/T050), consolidado en `@/server/rate-limits`
- * (T083). Re-exportados con su nombre histórico: los tests los importan de
+ * Rate limit del canje, consolidado en `@/server/rate-limits`
+ *. Re-exportados con su nombre histórico: los tests los importan de
  * acá, y `redeemRateLimitKey` queda como helper de las keys `redeem:{userId}`
  * (mismo formato que `rateLimitKey("redeem", userId)`).
  */
@@ -85,7 +85,7 @@ export function redeemRateLimitKey(userId: string): string {
 const RAW_TOKEN_LENGTH = 43;
 
 /**
- * Valida el set de permisos pedido para un token (T049): array no vacío con
+ * Valida el set de permisos pedido para un token: array no vacío con
  * valores todos ∈ `ALL_PERMISSIONS`. El set persistido se normaliza (dedup +
  * orden canónico del catálogo) para que dos tokens con el mismo set guarden
  * exactamente el mismo JSON. NO se fuerza `view:transactions`: la decisión
@@ -112,9 +112,9 @@ function validateTokenPermissions(input: readonly unknown[]): Permission[] {
 }
 
 /**
- * Crea un token de un solo uso para compartir la alcancía `boxId` (T049).
+ * Crea un token de un solo uso para compartir la alcancía `boxId`.
  *
- * - **Solo owner** (T048): la decisión sale de `requireBoxOwner`, igual
+ * - **Solo owner**: la decisión sale de `requireBoxOwner`, igual
  *   que en `renameBox`. Guest conocido (con `box_access`) →
  *   `PermissionError` (ya sabe que la box existe); extraño sin relación y
  *   box inexistente → `NotFoundError` (no se filtra la existencia).
@@ -166,7 +166,7 @@ export async function createToken(
 }
 
 /**
- * Canjea un token crudo por acceso a la alcancía (T050), atómicamente.
+ * Canjea un token crudo por acceso a la alcancía, atómicamente.
  *
  * Flujo:
  * 1. **Rate limit ANTES del lookup** (key `redeem:{userId}`, 10/min): frenar
@@ -350,7 +350,7 @@ const REVOKE_REDEEMED_MESSAGE =
   "El token ya fue canjeado: el acceso otorgado persiste y no se puede revocar.";
 
 /**
- * Resultado de `revokeToken` (T052): confirma el borrado físico de la fila.
+ * Resultado de `revokeToken`: confirma el borrado físico de la fila.
  */
 export type RevokeTokenResult = {
   /** Id de la fila `box_tokens` eliminada. */
@@ -358,10 +358,10 @@ export type RevokeTokenResult = {
 };
 
 /**
- * Revoca (borra físicamente) el token `tokenId` (T052), **solo el owner** de
+ * Revoca (borra físicamente) el token `tokenId`, **solo el owner** de
  * la alcancía. Es la única mutación destructiva de tokens y existe para
  * invalidar un canje FUTURO: un token que ya fue canjeado no se puede
- * revocar, porque el acceso otorgado persiste (decisión de producto, T092)
+ * revocar, porque el acceso otorgado persiste (decisión de producto)
  * y `box_access.tokenId` es FK NOT NULL sin `ON DELETE` hacia
  * `box_tokens.id` — borrar la fila dejaría el acceso huérfano y violaría la
  * FK (`PRAGMA foreign_keys = 1`). Ese intento devuelve
@@ -419,7 +419,7 @@ export async function revokeToken(
 }
 
 /**
- * Expira el token `tokenId` (T052), **solo el owner**: marca
+ * Expira el token `tokenId`, **solo el owner**: marca
  * `status = 'expired'` para invalidar canjes futuros sin borrar la fila (el
  * historial y la trazabilidad se conservan). Idempotente: expirar un token
  * ya expirado es un OK sin cambios. Sobre un token canjeado el update no
@@ -471,7 +471,7 @@ export async function expireToken(
 }
 
 /**
- * Vista de un token para el owner (T053): sin secretos — el hash y el token
+ * Vista de un token para el owner: sin secretos — el hash y el token
  * crudo NUNCA salen por acá; `tokenPrefix` es el identificador no secreto
  * pensado para UI/logs. `redeemedBy` es el nombre del usuario que canjeó
  * (`null` si aún no se canjeó o si el usuario fue borrado).
@@ -488,7 +488,7 @@ export type TokenSummary = {
 };
 
 /**
- * Lista los tokens de la alcancía `boxId` (T053), **solo el owner**, más
+ * Lista los tokens de la alcancía `boxId`, **solo el owner**, más
  * nuevos primero. Cada item es un `TokenSummary` sin `tokenHash` (ni crudo):
  * la única referencia al token es el prefix de 8 chars. El nombre de
  * `redeemedBy` sale de un LEFT JOIN a `users` (puede ser `null` si el

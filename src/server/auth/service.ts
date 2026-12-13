@@ -41,7 +41,7 @@ type Db = LibSQLDatabase;
  * `hashPassword`. Cuando el email no existe, el login corre `verifyPassword`
  * contra este hash con el mismo coste scrypt que un intento real: la respuesta
  * tarda lo mismo exista o no la cuenta, y no se filtran emails por timing.
- * T029 refina este patrón.
+ * Los errores de login son genéricos (ver `InvalidCredentialsError`).
  */
 let dummyHashPromise: Promise<string> | null = null;
 
@@ -91,7 +91,7 @@ export type AuthSuccess = {
  * Resultado de registrar con la frase de recuperación incluida: el usuario
  * creado, su sesión ya activa y la frase **cruda**, que la action devuelve a
  * la UI una sola vez (post-registro). Nunca se persiste la frase en claro ni
- * se vuelve a obtener sin auth (T034).
+ * se vuelve a obtener sin auth.
  */
 export type RegisterSuccess = {
   user: User;
@@ -108,7 +108,7 @@ export type RegisterSuccess = {
 /**
  * Normaliza una frase de recuperación recién generada para hashear/encriptar:
  * minúsculas + trim de extremos. Es la misma normalización que aplicará la
- * verificación en T034, así que el hash siempre coincide.
+ * verificación al revelar la frase, así que el hash siempre coincide.
  */
 function normalizePhrase(phrase: string): string {
   const parsed = parseRecoveryPhrase(phrase);
@@ -123,14 +123,14 @@ function normalizePhrase(phrase: string): string {
  * hasheado (scrypt; el password plano nunca llega a la DB), genera la frase
  * de recuperación y crea una sesión activa.
  *
- * La frase se genera aquí y se persiste sin texto plano (T033):
+ * La frase se genera aquí y se persiste sin texto plano:
  * - `recoveryPhraseHash`: SHA-256 hex de la frase normalizada (lowercase).
  * - `recoveryPhraseEncrypted`: AES-256-GCM (`encrypt`) de la frase
  *   normalizada, con la key de 32 bytes que recibe por parámetro.
  *
  * La frase cruda se devuelve una única vez en `RegisterSuccess.recoveryPhrase`
  * para que la UI la muestre en el registro; luego no hay forma de leerla sin
- * autenticación (T034). Nunca se loguea.
+ * autenticación. Nunca se loguea.
  *
  * @throws ValidationError si la entrada no pasa `registerSchema`.
  * @throws EmailTakenError si el email ya tiene una cuenta.
@@ -211,7 +211,7 @@ export async function registerUser(
  * Flujo: validación → rate limit por email → lookup → verificación del
  * password → creación de sesión.
  *
- * Rate limit (T030/T083): 5 intentos por minuto por email, key
+ * Rate limit: 5 intentos por minuto por email, key
  * `login:{email}`. El check corre ANTES del lookup y la key usa la MISMA
  * normalización del email que el lookup: `loginSchema` recorta y pasa a
  * minúsculas (email case-insensitive), así que el email validado se usa tal

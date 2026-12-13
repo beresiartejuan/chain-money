@@ -18,14 +18,14 @@ import {
 } from "@/server/transactions/actions";
 
 /**
- * T073 — Formulario de transacción (deposit/withdraw) en la vista detalle.
+ * Formulario de transacción (deposit/withdraw) en la vista detalle.
  *
  * - Toggle de tipo con radios nativos (segmented control visual). En `sm:`
  *   el tipo y el monto van lado a lado; en mobile, apilados.
  * - Validación client con `transactionSchema(currencyExponent(currency))`:
  *   el monto se valida al vuelo (onChange) y todos los campos al submit,
  *   así el mensaje es exactamente el que devolvería el server (mismo
- *   schema compartido, T056).
+ *   schema compartido).
  * - Errores server reflejados: `validation` → fieldErrors por campo;
  *   `insufficient_funds` → banner de saldo; `balance_limit` → banner con el
  *   saldo máximo; `unauthorized`/`not_found`/
@@ -34,7 +34,7 @@ import {
  *   el historial actualizados; los campos se limpian para el siguiente
  *   movimiento.
  *
- * Solo se renderiza con `create:transactions` (lo decide la page; T079
+ * Solo se renderiza con `create:transactions` (lo decide la page;
  * verificará el gate).
  */
 

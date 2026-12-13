@@ -5,7 +5,7 @@ import { isAuthRoute, proxy, proxyDecision, requiresAuth } from "@/proxy";
 import { SESSION_COOKIE_NAME } from "@/server/auth/cookies";
 
 /**
- * T040 — Tests del proxy de rutas privadas.
+ * Tests del proxy de rutas privadas.
  *
  * `requiresAuth`, `isAuthRoute` y `proxyDecision` son funciones puras: se
  * testean sin levantar servidor ni runtime de Next.js. La función `proxy` se

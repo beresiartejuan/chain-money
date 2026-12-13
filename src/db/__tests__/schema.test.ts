@@ -6,10 +6,10 @@ import { describe, expect, it } from "vitest";
 import { boxAccess, boxTokens, transactions } from "@/db/schema";
 
 /**
- * Humo del esquema T017/T018 contra la migración más reciente: verifica
+ * Humo del esquema contra la migración más reciente: verifica
  * que la SQL generada declara las tablas, uniques, FKs e índices pedidos,
  * y que la definición de Drizzle los expone. Las verificaciones contra
- * DB real viven en T021/T022.
+ * DB real viven en `schema-db.test.ts` e `immutability.test.ts`.
  */
 const migrationSqlByTag = (() => {
   const outDir = resolve(process.cwd(), "drizzle");

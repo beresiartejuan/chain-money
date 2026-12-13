@@ -6,7 +6,7 @@ import {
 } from "@/lib/validation/transaction";
 
 /**
- * T056 — validación de montos/nota/contraparte. Sin DB: schemas puros. Los
+ * validación de montos/nota/contraparte. Sin DB: schemas puros. Los
  * casos cubren decimales según exponente, límites de longitud y tipos.
  */
 

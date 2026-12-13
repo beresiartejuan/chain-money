@@ -8,7 +8,7 @@ import { createTransaction } from "@/server/transactions/service";
 import { insertUser } from "./helpers";
 
 /**
- * T057 — atribución forzada: el cliente nunca puede mentir sobre quién hizo
+ * atribución forzada: el cliente nunca puede mentir sobre quién hizo
  * la transacción ni cuándo. El service ignora `createdBy`/`createdAt` del
  * input (el schema de validación los strippea como llaves desconocidas) y
  * fija `createdBy` con el userId autenticado; `createdAt` sale del
@@ -23,7 +23,7 @@ import { insertUser } from "./helpers";
 // `create-box.test.ts`). Vitest hoistea `vi.mock` al tope del archivo.
 vi.mock("server-only", () => ({}));
 
-describe("createTransaction — atribución forzada (T057)", () => {
+describe("createTransaction — atribución forzada", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {
@@ -79,7 +79,7 @@ describe("createTransaction — atribución forzada (T057)", () => {
     });
     const attacker = await insertUser(db);
 
-    // Seed de un deposit para que el withdraw (regla de T058) tenga balance.
+    // Seed de un deposit para que el withdraw tenga balance.
     await createTransaction(db, owner.id, box.id, {
       type: "deposit",
       amount: "5",

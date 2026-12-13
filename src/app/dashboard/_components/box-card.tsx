@@ -6,11 +6,10 @@ import { RenameBoxDialog } from "./rename-box-dialog";
 import { Badge, Card, CurrencyChip, GhostButton, Kicker } from "./ui";
 
 /**
- * T069/T071 — Card de una alcancía del dashboard, con la interacción de
+ * Card de una alcancía del dashboard, con la interacción de
  * renombrar. Componente cliente solo por el estado del modal: los datos
  * (nombre, moneda, balance ya formateado) llegan listos desde la page
- * server. El botón "Renombrar" solo se renderiza con `canRename` (T071:
- * `true` solo para el owner; los guests no lo ven).
+ * server. El botón "Renombrar" solo se renderiza con `canRename` (* `true` solo para el owner; los guests no lo ven).
  *
  * ## Toda la card es clickeable (stretched link)
  *
@@ -37,7 +36,7 @@ export function BoxCard({
   balance: string;
   /** Badge "Compartida" para las no propias. */
   shared: boolean;
-  /** Mostrar el botón "Renombrar" (T071: solo owner). */
+  /** Mostrar el botón "Renombrar" (solo owner). */
   canRename: boolean;
 }) {
   const [renaming, setRenaming] = useState(false);

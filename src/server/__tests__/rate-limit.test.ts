@@ -21,7 +21,7 @@ import {
 vi.mock("server-only", () => ({}));
 
 /**
- * T030 — rate limit compartido (DB). Sin sleeps reales: el tiempo se controla con
+ * rate limit compartido (DB). Sin sleeps reales: el tiempo se controla con
  * fake timers de Vitest, que también finge `Date.now()`, la única fuente de
  * tiempo que usa el módulo.
  */

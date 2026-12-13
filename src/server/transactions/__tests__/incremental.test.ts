@@ -13,7 +13,7 @@ import {
 import { insertRawTransaction, insertUser } from "./helpers";
 
 /**
- * T062/T063 — sync incremental de transacciones contra DB real (SQLite
+ * sync incremental de transacciones contra DB real (SQLite
  * temporal con las migraciones de `drizzle/`). El service es puro respecto
  * al request: recibe la db, así que se testa directo; el Route Handler es
  * la capa delgada que resuelve sesión y mapea errores a HTTP (el gate de
@@ -22,7 +22,7 @@ import { insertRawTransaction, insertUser } from "./helpers";
  * Casos fijados acá: exclusividad de `sinceDate`, lookup de
  * `sinceTransactionId` (404 cross-box), el truco de `limit + 1`
  * (`hasMore`/`nextCursor`), cursor inválido → ValidationError (400, el
- * cliente resincroniza, cf. T068), límites de página y el orden estable
+ * cliente resincroniza), límites de página y el orden estable
  * por tupla `(createdAt, id)` con walk completo sin gaps ni duplicados.
  */
 
@@ -32,7 +32,7 @@ import { insertRawTransaction, insertUser } from "./helpers";
 // archivo.
 vi.mock("server-only", () => ({}));
 
-describe("getTransactionsSince (T062/T063)", () => {
+describe("getTransactionsSince", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {
@@ -213,7 +213,7 @@ describe("getTransactionsSince (T062/T063)", () => {
       seeded[1]?.id ?? "",
     );
     expect(page.nextCursor).toBe(expectedCursor);
-    // El cursor devuelto roundtrip-a como tupla (contrato T009).
+    // El cursor devuelto roundtrip-a como tupla.
     expect(parseCursor(page.nextCursor ?? "")).toEqual({
       createdAtMs: seeded[1]?.createdAt,
       id: seeded[1]?.id,
@@ -284,7 +284,7 @@ describe("getTransactionsSince (T062/T063)", () => {
     expect(page.nextCursor).not.toBeNull();
   });
 
-  it("cursor inválido → ValidationError (400; el cliente resincroniza, T068)", async () => {
+  it("cursor inválido → ValidationError (400; el cliente resincroniza)", async () => {
     const owner = await insertUser(db);
     const box = await createBox(db, owner.id, {
       name: "Cursor inválido",
@@ -305,7 +305,7 @@ describe("getTransactionsSince (T062/T063)", () => {
     expect(garbageResponse).toBeNull();
   });
 
-  it("dos txs con MISMO createdAt → desempata por id (T063)", async () => {
+  it("dos txs con MISMO createdAt → desempata por id", async () => {
     const owner = await insertUser(db);
     const box = await createBox(db, owner.id, {
       name: "Empate",
@@ -333,7 +333,7 @@ describe("getTransactionsSince (T062/T063)", () => {
     expect(result.transactions.map((tx) => tx.createdAt)).toEqual([t0, t0]);
   });
 
-  it("reanudar con cursor sobre borde de empate: sin duplicados ni gaps (T063)", async () => {
+  it("reanudar con cursor sobre borde de empate: sin duplicados ni gaps", async () => {
     const owner = await insertUser(db);
     const box = await createBox(db, owner.id, {
       name: "Empate en el borde",
@@ -372,7 +372,7 @@ describe("getTransactionsSince (T062/T063)", () => {
     ]);
   });
 
-  it("walk completo por cursores: 25 txs, 3 páginas, sin gaps ni duplicados (T063)", async () => {
+  it("walk completo por cursores: 25 txs, 3 páginas, sin gaps ni duplicados", async () => {
     const owner = await insertUser(db);
     const box = await createBox(db, owner.id, {
       name: "Walk completo",

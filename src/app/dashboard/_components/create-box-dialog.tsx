@@ -20,7 +20,7 @@ import { Modal } from "./modal";
 import { PrimaryButton } from "./ui";
 
 /**
- * T070 — Diálogo de creación de alcancía en `/dashboard`.
+ * Diálogo de creación de alcancía en `/dashboard`.
  *
  * - Select de moneda poblado SOLO con las claves de `CURRENCY_EXPONENTS`
  *   (catálogo cerrado) con nombre legible; default ARS (público local).

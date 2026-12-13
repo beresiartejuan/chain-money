@@ -7,7 +7,7 @@ import { createTransaction, resetBox } from "@/server/transactions/service";
 import { insertUser, sumBalance } from "./helpers";
 
 /**
- * T060 — idempotencia del reset sobre balance 0: `resetBox` NO inserta
+ * idempotencia del reset sobre balance 0: `resetBox` NO inserta
  * ninguna transacción cuando el balance ya es 0 (devuelve
  * `{ ok, reset: false, balanceMinor: 0 }`), así que resets repetidos no
  * generan ruido en el historial.
@@ -30,7 +30,7 @@ async function countTransactions(
   return rows.length;
 }
 
-describe("resetBox idempotente con balance 0 (T060)", () => {
+describe("resetBox idempotente con balance 0", () => {
   const { client, db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

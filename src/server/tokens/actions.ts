@@ -21,7 +21,7 @@ import {
 } from "@/server/tokens/service";
 
 /**
- * Server actions de tokens (capa delgada, T049/T050): resuelven la sesión
+ * Server actions de tokens (capa delgada): resuelven la sesión
  * con `withCurrentUser` y delegan toda la lógica a `service.ts`.
  * Devuelven resultados tipados y serializables: los errores de dominio se
  * convierten en `{ ok: false, error: { code, ... } }`; los inesperados se
@@ -50,7 +50,7 @@ export type CreateTokenActionResult =
   | { ok: false; error: CreateTokenActionError };
 
 /**
- * Crea un token de un solo uso para compartir la alcancía `boxId` (T049).
+ * Crea un token de un solo uso para compartir la alcancía `boxId`.
  * Solo el owner puede crearlo; el token crudo vuelve en el resultado una
  * única vez (en DB queda solo el hash).
  */
@@ -110,7 +110,7 @@ export type RedeemTokenActionResult =
   | { ok: false; error: RedeemTokenActionError };
 
 /**
- * Canjea un token crudo (T050): otorga a la sesión actual el acceso que
+ * Canjea un token crudo: otorga a la sesión actual el acceso que
  * describe el token. La UI usa `boxId` del resultado para redirigir.
  */
 export async function redeemTokenAction(
@@ -178,9 +178,9 @@ export type RevokeTokenActionResult =
   | { ok: false; error: RevokeTokenActionError };
 
 /**
- * Revoca (borra físicamente) el token `tokenId` (T052): solo el owner de la
+ * Revoca (borra físicamente) el token `tokenId`: solo el owner de la
  * alcancía, y solo mientras NO esté canjeado — el acceso ya otorgado
- * persiste (decisión de producto, T092), y la FK `tokenId` de `box_access`
+ * persiste (decisión de producto), y la FK `tokenId` de `box_access`
  * es NOT NULL sin `ON DELETE`, así que borrar un token canjeado rompería la
  * trazabilidad (de eso responde `token_already_redeemed`).
  */
@@ -231,7 +231,7 @@ export type ExpireTokenActionResult =
   | { ok: false; error: ExpireTokenActionError };
 
 /**
- * Expira el token `tokenId` (T052): solo el owner; invalida canjes futuros
+ * Expira el token `tokenId`: solo el owner; invalida canjes futuros
  * sin borrar la fila. Idempotente sobre tokens ya expirados.
  */
 export async function expireTokenAction(

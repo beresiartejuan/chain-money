@@ -7,7 +7,7 @@ import { newId } from "@/lib/ids";
 import { createSessionRow, resolveSessionUser } from "@/server/auth/service";
 
 /**
- * T028 — resolver de sesión actual, contra DB real (SQLite temporal con las
+ * resolver de sesión actual, contra DB real (SQLite temporal con las
  * migraciones de `drizzle/`). La lógica pura vive en `resolveSessionUser`
  * (`service.ts`): recibe el hash del token y la db, sin tocar cookies, así
  * que se testa directo. La capa de cookie (`session.ts`) es un glue delgado
@@ -19,7 +19,7 @@ import { createSessionRow, resolveSessionUser } from "@/server/auth/service";
 // lanza al importarse. Stub vacío solo para este test.
 vi.mock("server-only", () => ({}));
 
-describe("resolveSessionUser (T028)", () => {
+describe("resolveSessionUser", () => {
   const { db, migrateOnce } = createTestDb();
 
   beforeAll(async () => {

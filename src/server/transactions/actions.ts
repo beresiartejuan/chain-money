@@ -25,7 +25,7 @@ import {
 import type { SyncTransaction } from "@/server/transactions/sync";
 
 /**
- * Server actions de transacciones (T055/T058/T059, capa delgada): resuelven
+ * Server actions de transacciones (capa delgada): resuelven
  * la sesión con `withCurrentUser` y delegan toda la lógica (gate de
  * permisos, validación, regla de balance e insert con atribución) a
  * `service.ts` (la lectura paginada del historial, a `history.ts`).
@@ -95,7 +95,7 @@ function toActionTransaction(transaction: {
  * error tipado: `validation` (con `fieldErrors` por campo), `not_found`
  * (box inexistente o extraño sin relación), `forbidden` (sin
  * `create:transactions`), `insufficient_funds` (withdraw que excede el
- * balance, T058) o `balance_limit` (deposit que superaría `MAX_BOX_BALANCE`).
+ * balance) o `balance_limit` (deposit que superaría `MAX_BOX_BALANCE`).
  */
 export async function createTransactionAction(
   boxId: string,
@@ -170,7 +170,7 @@ export type ResetBoxActionResult =
   | { ok: false; error: ResetBoxActionError };
 
 /**
- * Resetea el balance de la alcancía `boxId` a 0 (T059). Capa delgada sobre
+ * Resetea el balance de la alcancía `boxId` a 0. Capa delgada sobre
  * `resetBox` del service: toda la lógica (gate `reset:box`, transacción de
  * DB, insert de la transacción `reset` con atribución) vive en
  * `service.ts`. Devuelve `{ ok: true, reset, balanceMinor: 0 }` o un error

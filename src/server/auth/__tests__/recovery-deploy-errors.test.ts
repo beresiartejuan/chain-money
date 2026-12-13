@@ -13,7 +13,7 @@ import {
 import { resetRateLimit } from "@/server/rate-limit";
 
 /**
- * Errores de deploy en el contrato de la key (T033/T034/T035): una
+ * Errores de deploy en el contrato de la key: una
  * `ENCRYPTION_KEY` con la forma equivocada es un error de configuración, no
  * de usuario. `registerUser`, `revealRecoveryPhrase` y `recoverAccount`
  * mantienen el mismo contrato: `AeadError` si la key no es un Buffer de 32

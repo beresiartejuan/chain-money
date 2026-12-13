@@ -7,8 +7,8 @@ import { CreateBoxDialog } from "./create-box-dialog";
 import { PrimaryButton } from "./ui";
 
 /**
- * T069/T070 — Sección interactiva de la page `/dashboard`: CTA de creación
- * (abre el diálogo de T070) y grillas de cards propias/compartidas que la
+ * Sección interactiva de la page `/dashboard`: CTA de creación
+ * (abre el diálogo de creación) y grillas de cards propias/compartidas que la
  * page server le pasa ya resueltas (datos serializables, balance
  * formateado para mostrar). Cliente solo por el estado del modal y por
  * `router.refresh` de los diálogos.
