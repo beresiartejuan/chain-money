@@ -248,10 +248,36 @@ export function createBoxSync(deps: BoxSyncDeps): BoxSync {
    * muera a mitad de camino, storage nunca queda con el estado corrupto, y
    * lo descargado hasta ahí es un prefijo reanudable desde el cursor.
    */
-  function fullResync(boxId: string, limit?: number): Promise<SyncResult> {
+  async function fullResync(
+    boxId: string,
+    limit?: number,
+    previous: BalanceState | null = null,
+  ): Promise<SyncResult> {
     const fresh = emptyBalanceState();
     storage.set(boxId, fresh);
-    return run(boxId, fresh, limit);
+    try {
+      return await run(boxId, fresh, limit);
+    } catch (error) {
+      // Si falló ANTES de bajar la primera página por algo que NO es un
+      // cursor rechazado (típico: 404 porque el usuario ya no tiene acceso
+      // a la alcancía, o la red), no se aprendió nada sobre la validez del
+      // cursor guardado: se restaura lo que había, igual que ante un error
+      // de red en la sync incremental, para no pisar una caché que puede
+      // volver a servir. Un cursor rechazado de nuevo sí deja el estado
+      // vacío (T068: nunca queda el cursor corrupto). Si ya se persistió
+      // alguna página, ese prefijo es válido y se conserva.
+      const current = storage.get(boxId);
+      if (
+        !isInvalidCursorError(error) &&
+        previous !== null &&
+        current !== null &&
+        current.cursor === null &&
+        current.transactionCount === 0
+      ) {
+        storage.set(boxId, previous);
+      }
+      throw error;
+    }
   }
 
   async function syncBox(
@@ -281,7 +307,7 @@ export function createBoxSync(deps: BoxSyncDeps): BoxSync {
       if (!isInvalidCursorError(error)) {
         throw error;
       }
-      return fullResync(boxId, limit);
+      return fullResync(boxId, limit, saved);
     }
   }
 

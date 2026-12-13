@@ -1,7 +1,7 @@
 # T090 — Tests de flujo: compartir (token → canje → atribución)
 
 - **Fase:** 9 · Cierre
-- **Estado:** ❌ (cancelada — E2E excluidos por decisión del owner; la cobertura vive en tests de servicio/DB y verificación manual de UI)
+- **Estado:** ✅
 - **Depende de:** T078
 
 ## Objetivo
@@ -19,7 +19,7 @@ E2E del caso de uso de compartir.
 
 ## Criterios de aceptación
 
-- [ ] Flujo completo en verde, atribución correcta.
+- [x] Flujo completo en verde, atribución correcta.
 
 ## Tests
 

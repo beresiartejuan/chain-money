@@ -1,7 +1,7 @@
 # T088 — Tests de flujo: boxes (5 límite, rename, list)
 
 - **Fase:** 9 · Cierre
-- **Estado:** ❌ (cancelada — E2E excluidos por decisión del owner; la cobertura vive en tests de servicio/DB y verificación manual de UI)
+- **Estado:** ✅
 - **Depende de:** T071
 
 ## Objetivo
@@ -18,7 +18,7 @@ E2E del ciclo de alcancías.
 
 ## Criterios de aceptación
 
-- [ ] Flujo completo en verde.
+- [x] Flujo completo en verde.
 
 ## Tests
 

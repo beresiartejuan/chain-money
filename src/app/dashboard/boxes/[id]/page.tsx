@@ -8,7 +8,6 @@ import { db } from "@/db";
 import { getCurrentUser } from "@/server/auth/session";
 import { getBox } from "@/server/boxes/service";
 import { NotFoundError } from "@/server/errors";
-import { hasPermission } from "@/server/permissions/access";
 import { listTokens } from "@/server/tokens/service";
 import {
   getTransactionHistoryPage,
@@ -17,11 +16,13 @@ import {
 } from "@/server/transactions/history";
 import { BalanceHero } from "./_components/balance-hero";
 import { LiveBalance } from "./_components/live-balance";
+import { ReadOnlyBanner } from "./_components/read-only-banner";
 import { ResetBox } from "./_components/reset-box";
 import { type TokenListItem, TokenPanel } from "./_components/token-panel";
 import { TransactionForm } from "./_components/transaction-form";
 import { TransactionHistory } from "./_components/transaction-history";
 import type { HistoryTransaction } from "./_lib/history";
+import { boxViewState } from "./_lib/permissions-ui";
 
 /**
  * T072 — Vista detalle de una alcancía (`/dashboard/boxes/[id]`): header
@@ -34,9 +35,10 @@ import type { HistoryTransaction } from "./_lib/history";
  * `notFound()` (404 real: owner/guest ven la vista; extraño sin relación y
  * box inexistente comparten el 404, no se filtra la existencia).
  *
- * Los permisos efectivos (`permissions`) ya gatéan la UI acá: el form solo
- * se renderiza con `create:transactions` y el reset con `reset:box`
- * (adelanto natural de T079, que verificará estos gates).
+ * T079: los permisos efectivos gatean la UI con `boxViewState`
+ * (`_lib/permissions-ui.ts`, puro y con la matriz testeada): el form solo con
+ * `create:transactions` (si no, banner de solo lectura), el reset con
+ * `reset:box`, el panel de tokens solo para el owner.
  */
 
 /**
@@ -95,15 +97,9 @@ export default async function BoxDetailPage({
   }
   const { box, isOwner, permissions, balanceMinor } = access;
 
-  const canCreate = hasPermission(
-    { isOwner, permissions },
-    "create:transactions",
-  );
-  const canReset = hasPermission({ isOwner, permissions }, "reset:box");
-  const canViewHistory = hasPermission(
-    { isOwner, permissions },
-    "view:transactions",
-  );
+  // T079: qué se muestra según los permisos efectivos (función pura testeada).
+  const view = boxViewState({ isOwner, permissions });
+  const canViewHistory = view.showHistory;
 
   // Primera página del historial, server-side (T074), la más nueva primero;
   // las anteriores las pide el cliente con `loadTransactionHistoryAction`
@@ -158,7 +154,7 @@ export default async function BoxDetailPage({
             <h1 className="text-2xl font-semibold tracking-tight text-fg">
               {box.name}
             </h1>
-            {!isOwner && <Badge>Compartida</Badge>}
+            {view.showSharedBadge && <Badge>Compartida</Badge>}
           </div>
           <BalanceHero
             balance={
@@ -171,7 +167,7 @@ export default async function BoxDetailPage({
             }
             currency={box.currency}
           >
-            {canReset && (
+            {view.showReset && (
               <ResetBox
                 balanceMinor={balanceMinor}
                 boxId={box.id}
@@ -181,9 +177,10 @@ export default async function BoxDetailPage({
           </BalanceHero>
         </header>
 
-        {canCreate && (
+        {view.showTransactionForm && (
           <TransactionForm boxId={box.id} currency={box.currency} />
         )}
+        {view.showReadOnlyBanner && <ReadOnlyBanner />}
 
         {canViewHistory ? (
           <TransactionHistory
@@ -202,7 +199,9 @@ export default async function BoxDetailPage({
           </section>
         )}
 
-        {isOwner && <TokenPanel boxId={box.id} initialTokens={initialTokens} />}
+        {view.showTokenPanel && (
+          <TokenPanel boxId={box.id} initialTokens={initialTokens} />
+        )}
       </div>
     </main>
   );

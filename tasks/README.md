@@ -106,7 +106,7 @@ Las tareas son **casi atómicas**: pequeñas, acotadas y verificables de forma a
 | [T076](./T076-token-management-ui.md) | UI de gestión de tokens (crear/borrar/expirar) | 8 · UI producto | ✅ | T072, T049, T052 |
 | [T077](./T077-token-reveal-ui.md) | Reveal de token crudo una vez + copiar | 8 · UI producto | ✅ | T076 |
 | [T078](./T078-redeem-page-ui.md) | Página `/redeem` (canje) | 8 · UI producto | ✅ | T050 |
-| [T079](./T079-permission-ui.md) | UI refleja permisos (ocultar/deshabilitar) | 8 · UI producto | ⬜ | T072, T046 |
+| [T079](./T079-permission-ui.md) | UI refleja permisos (ocultar/deshabilitar) | 8 · UI producto | ✅ | T072, T046 |
 | [T080](./T080-cache-integration-ui.md) | Integrar caché incremental en la vista de alcancía | 9 · Cierre | ✅ | T067, T072 |
 | [T081](./T081-no-mutation-audit.md) | Verificación: sin UPDATE/DELETE de transacciones en src/ | 9 · Cierre | ✅ | T055 |
 | [T082](./T082-immutability-audit-test.md) | Test de auditoría anti-edición/borrado | 9 · Cierre | ✅ | T081, T003 |
@@ -114,11 +114,11 @@ Las tareas son **casi atómicas**: pequeñas, acotadas y verificables de forma a
 | [T084](./T084-error-hardening.md) | Hardening de errores (sin leaks, códigos estables) | 9 · Cierre | ✅ | T048 |
 | [T085](./T085-cookie-hardening.md) | Cookie hardening (httpOnly/sameSite/secure) | 9 · Cierre | ✅ | T014 |
 | [T086](./T086-login-no-leak-test.md) | Test: login no filtra existencia de email | 9 · Cierre | ✅ | T029 |
-| [T087](./T087-flow-lifecycle.md) | Tests de flujo: lifecycle (register→recovery→login) | 9 · Cierre | ❌ | T039 |
-| [T088](./T088-flow-boxes.md) | Tests de flujo: boxes (5 límite, rename, list) | 9 · Cierre | ❌ | T071 |
-| [T089](./T089-flow-transactions.md) | Tests de flujo: transacciones inmutables + reset | 9 · Cierre | ❌ | T075 |
-| [T090](./T090-flow-sharing.md) | Tests de flujo: compartir (token → canje → atribución) | 9 · Cierre | ❌ | T078 |
-| [T091](./T091-flow-sync.md) | Tests de flujo: sync delta exacto | 9 · Cierre | ❌ | T080 |
+| [T087](./T087-flow-lifecycle.md) | Tests de flujo: lifecycle (register→recovery→login) | 9 · Cierre | ✅ | T039 |
+| [T088](./T088-flow-boxes.md) | Tests de flujo: boxes (5 límite, rename, list) | 9 · Cierre | ✅ | T071 |
+| [T089](./T089-flow-transactions.md) | Tests de flujo: transacciones inmutables + reset | 9 · Cierre | ✅ | T075 |
+| [T090](./T090-flow-sharing.md) | Tests de flujo: compartir (token → canje → atribución) | 9 · Cierre | ✅ | T078 |
+| [T091](./T091-flow-sync.md) | Tests de flujo: sync delta exacto | 9 · Cierre | ✅ | T080 |
 | [T092](./T092-token-decision-doc.md) | Decisión documentada: token expirado vs acceso canjeado | 9 · Cierre | ✅ | T090 |
 | [T093](./T093-coverage-report.md) | Coverage report y umbrales verdes | 9 · Cierre | ✅ | T005, T087–T091 |
 | [T094](./T094-update-docs.md) | Actualizar `/docs` con arquitectura real | 9 · Cierre | ✅ | T087–T091 |

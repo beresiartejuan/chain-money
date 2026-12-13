@@ -1,7 +1,7 @@
 # T089 — Tests de flujo: transacciones inmutables + reset
 
 - **Fase:** 9 · Cierre
-- **Estado:** ❌ (cancelada — E2E excluidos por decisión del owner; la cobertura vive en tests de servicio/DB y verificación manual de UI)
+- **Estado:** ✅
 - **Depende de:** T075
 
 ## Objetivo
@@ -19,7 +19,7 @@ E2E del corazón del producto.
 
 ## Criterios de aceptación
 
-- [ ] Flujo completo en verde.
+- [x] Flujo completo en verde.
 
 ## Tests
 

@@ -1,7 +1,7 @@
 # T087 — Tests de flujo: lifecycle (register→recovery→login)
 
 - **Fase:** 9 · Cierre
-- **Estado:** ❌ (cancelada — E2E excluidos por decisión del owner; la cobertura vive en tests de servicio/DB y verificación manual de UI)
+- **Estado:** ✅
 - **Depende de:** T039
 
 ## Objetivo
@@ -18,7 +18,7 @@ E2E de la vida de una cuenta contra DB real.
 
 ## Criterios de aceptación
 
-- [ ] Flujo completo en verde con DB real.
+- [x] Flujo completo en verde con DB real.
 
 ## Tests
 

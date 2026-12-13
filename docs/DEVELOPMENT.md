@@ -52,17 +52,22 @@ Ver [`DATABASE.md`](./DATABASE.md) para variables, migraciones custom y triggers
 
 - Framework: **Vitest** (`vitest.config.mts`: alias `@` → `src/`, entorno
   `node`, cobertura V8 con umbrales).
-- Suite actual: **636 tests en 65 archivos**, todos unitarios/de integración:
+- Suite actual: **771 tests en 79 archivos**, todos unitarios/de integración/de flujo, sin navegador:
   - `src/lib/**/__tests__/`: módulos puros (money, currency, cursor, ids,
     crypto, recovery, env, validación, caché de balance, sync).
   - `src/server/**/__tests__/`: services contra **DB real** (`file:`
     temporal vía `createTestDb` en `src/db/__tests__/helpers.ts`), actions,
     rate limits, auditoría anti-edición/borrado.
   - `src/db/__tests__/`: schema y triggers de inmutabilidad contra DB real.
-- **Sin tests E2E de UI**: decisión del owner. Los tests de flujo planeados
-  (T087–T091) quedaron excluidos; la verificación del producto se apoya en
-  los tests de servicio/DB (que cubren los mismos flujos a nivel de lógica)
-  más verificación manual de la UI.
+  - `src/server/__tests__/flows/` (T087–T091): flujos encadenados contra DB
+    real: lifecycle de la cuenta, alcancías, transacciones inmutables + reset,
+    compartir con tokens y sync incremental (el cliente real de
+    `src/lib/client` conectado por `fetch` al Route Handler real).
+  - La UI por permisos (T079) se verifica con la función pura `boxViewState`
+    y el render a HTML de servidor, también sin navegador.
+- **Sin tests E2E de navegador** (Playwright o similar): decisión del owner.
+  Los flujos se prueban a nivel de servicio/handler, que es donde vive la
+  lógica; lo puramente visual se verifica a mano.
 - Convención de tests: los archivos viven en `__tests__/` junto al módulo
   que prueban; los helpers de dominio compartidos en `__tests__/helpers.ts`
   (p. ej. `createTestDb`). Ver [`DATABASE.md`](./DATABASE.md) para el detalle
